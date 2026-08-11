@@ -145,25 +145,51 @@ class Board:
 
         print(f"🚶 {unit.name} переместился на ({new_x}, {new_y})")
 
-    def get_adjacent_enemies(self, unit: 'Unit') -> List[Unit]:
-        # нахождение всех врагов в соседних клетказ 4 направления
-        enemies = []
+    def get_attack_targets(self, unit: 'Unit') -> List['Unit']:
+        """
+        Найти всех врагов в радиусе атаки юнита.
+        """
+        targets = []
+        for other_unit in self.units:
+            if other_unit == unit:
+                continue
+            if unit.can_attack(other_unit):
+                targets.append(other_unit)
+        return targets
+
+    def find_path_step(self, start_x: int, start_y: int,
+                       target_x: int, target_y: int, unit: 'Unit') -> Optional[Tuple[int, int]]:
+        """
+        Найти следующий шаг на пути к цели.
+        Возвращает (x, y) следующей клетки или None если пути нет.
+        Использует жадный алгоритм — идёт в направлении цели.
+        """
+        best_step = None
+        best_distance = float('inf')
+
+        # Проверяем все 8 направлений (включая диагонали)
         directions = [
-            (0, -1), # вверх
-            (0, 1),  # вниз
-            (-1, 0), # влево
-            (1, 0),  # вправо
+            (0, -1), (0, 1), (-1, 0), (1, 0),  # 4 основных
+            (-1, -1), (-1, 1), (1, -1), (1, 1)  # 4 диагонали
         ]
 
         for dx, dy in directions:
-            target_x = unit.x + dx
-            target_y = unit.y + dy
+            new_x = start_x + dx
+            new_y = start_y + dy
 
-            target_unit = self.get_unit_at(target_x, target_y)
-            if target_unit and target_unit.team != unit.team:
-                enemies.append(target_unit)
+            # Проверяем, можно ли пойти
+            if not self.can_move_to(new_x, new_y, unit):
+                continue
 
-        return enemies
+            # Расстояние до цели с этой клетки
+            distance = max(abs(new_x - target_x), abs(new_y - target_y))
+
+            # Выбираем клетку, которая ближе всего к цели
+            if distance < best_distance:
+                best_distance = distance
+                best_step = (new_x, new_y)
+
+        return best_step
 
     def remove_unit(self, unit: 'Unit'):
         """

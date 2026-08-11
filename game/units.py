@@ -6,6 +6,14 @@ import pygame
 import os
 from typing import Tuple, Optional
 
+# Кэш шрифта для "!"
+_aggro_font = None
+
+def _get_aggro_font():
+    global _aggro_font
+    if _aggro_font is None:
+        _aggro_font = pygame.font.SysFont("arial", 28, bold=True)
+    return _aggro_font
 
 class Unit:
     """
@@ -15,12 +23,7 @@ class Unit:
     def __init__(self, x: int, y: int, name: str, hp: int, attack: int,
                  move_range: int, team: str, unit_type: str = "warrior",
                  color: Tuple[int, int, int] = (150, 150, 150),
-                 sprite: Optional[pygame.Surface] = None):  # ← готовая картинка
-        """
-        Args:
-            unit_type: тип юнита (warrior, archer, mage) - для отрисовки
-            sprite: готовый загруженный спрайт (или None)
-        """
+                 sprite: Optional[pygame.Surface] = None):
         self.x = x
         self.y = y
         self.name = name
@@ -31,19 +34,58 @@ class Unit:
         self.team = team
         self.unit_type = unit_type
         self.color = color
+        # Запоминаем "дом" врага — его начальную позицию
+        self.home_x = x
+        self.home_y = y
 
-        # Состояние юнита
+        # Дальность атаки зависит от типа юнита
+        attack_ranges = {
+            "warrior": 1,  # воин бьёт в ближнем бою
+            "archer": 3,  # лучник стреляет далеко
+            "mage": 2,  # маг бьёт на средней дистанции
+        }
+        self.attack_range = attack_ranges.get(unit_type, 1)
+
+        # Радиус агрессии: на каком расстоянии враг замечает игрока
+        aggro_ranges = {
+            "warrior": 2,  # воин замечает только в упор
+            "archer": 3,  # лучник зоркий, но не настолько
+            "mage": 2,
+        }
+        self.aggro_range = aggro_ranges.get(unit_type, 2)
+
+        # Заагрен ли враг (заметил ли игрока)
+        self.is_aggro = False
+        # Состояние юнита (для пошаговой системы)
         self.has_moved = False
         self.has_attacked = False
         self.is_alive = True
-        self.has_moved = False
-        self.has_attacked = False
-        self.is_alive = True
+        self.hit_flash_timer = 0
 
-        #  Просто сохраняем готовый спрайт
+        # Готовый спрайт
         self.sprite = sprite
         # Эффекты
         self.hit_flash_timer = 0  # Таймер мигания при получении урона
+
+    def distance_to(self, other: 'Unit') -> int:
+        """
+        Расстояние до другого юнита в клетках (Манхэттенское).
+        Для diagonal movement используем max(|dx|, |dy|) — Chebyshev.
+        """
+        dx = abs(self.x - other.x)
+        dy = abs(self.y - other.y)
+        return max(dx, dy)  # Chebyshev distance (можно ходить по диагонали)
+
+    def can_attack(self, target: 'Unit') -> bool:
+        """Может ли этот юнит атаковать цель."""
+        if not target.is_alive:
+            return False
+        if target.team == self.team:
+            return False
+        if self.has_attacked:
+            return False
+        return self.distance_to(target) <= self.attack_range
+
 
     def take_damage(self, damage: int):
         """Нанести урон юниту."""
@@ -97,6 +139,12 @@ class Unit:
 
         self._render_hp_bar(surface, pixel_x, pixel_y, tile_size)
         self._render_team_outline(surface, tile_size)
+
+        # Если враг заагрен — рисуем жёлтый "!" над головой
+        if self.is_aggro and self.team == "enemy":
+            font = _get_aggro_font()
+            excl = font.render("!", True, (255, 255, 0))
+            surface.blit(excl, (pixel_x + tile_size // 2 - 4, pixel_y - 22))
 
     def _render_programmatic(self, surface: pygame.Surface, tile_size: int):
         """
