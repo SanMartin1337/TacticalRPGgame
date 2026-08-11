@@ -25,6 +25,34 @@ def initialize_game():
     return screen, clock, FPS
 
 
+def handle_attack(board: Board, player: Unit):
+    """
+    Обработка атаки игрока (нажатие Space).
+    """
+    # Ищем врагов на соседних клетках
+    enemies = board.get_adjacent_enemies(player)
+
+    if not enemies:
+        print(" Нет врагов рядом для атаки!")
+        return
+
+    # Атакуем первого найденного врага
+    target = enemies[0]
+
+    print(f"⚔️ {player.name} атакует {target.name}!")
+    print(f"   Урон: {player.attack}")
+
+    # Наносим урон
+    target.take_damage(player.attack)
+
+    # Проверяем, умер ли враг
+    if not target.is_alive:
+        print(f"💀 {target.name} повержен!")
+        board.remove_unit(target)
+    else:
+        print(f"   У {target.name} осталось HP: {target.hp}/{target.max_hp}")
+
+
 def handle_events(board: Board, player: Unit):
     """
     Обработка событий: клавиатура и мышь.
@@ -37,7 +65,11 @@ def handle_events(board: Board, player: Unit):
             if event.key == pygame.K_ESCAPE:
                 return False
 
-            # Управление стрелками (движение игрока)
+            # Атака пробелом
+            if event.key == pygame.K_SPACE:
+                handle_attack(board, player)
+
+            # Движение стрелками
             dx, dy = 0, 0
 
             if event.key == pygame.K_UP or event.key == pygame.K_w:
@@ -49,7 +81,6 @@ def handle_events(board: Board, player: Unit):
             elif event.key == pygame.K_RIGHT or event.key == pygame.K_d:
                 dx = 1
 
-            # Если была нажата стрелка - пробуем двигаться
             if dx != 0 or dy != 0:
                 new_x = player.x + dx
                 new_y = player.y + dy
@@ -73,7 +104,6 @@ def handle_events(board: Board, player: Unit):
                     print(f"Клетка: ({clicked_tile.x}, {clicked_tile.y}), тип: {clicked_tile.tile_type}")
 
     return True
-
 
 def render(screen, board: Board):
     BACKGROUND_COLOR = (50, 50, 50)

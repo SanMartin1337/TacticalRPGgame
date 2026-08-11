@@ -38,7 +38,7 @@ class Tile:
 
 
 class Board:
-    # ✅ Сюда впиши номера спрайтов, которые выбрал в просмотрщике!
+    # Сюда впиши номера спрайтов, которые выбрал в просмотрщике!
     TILE_SPRITES = {
         "grass": "tile_0049.png",     # пол/трава
         "water": "tile_0040.png",     # вода
@@ -144,6 +144,40 @@ class Board:
             new_tile.unit = unit
 
         print(f"🚶 {unit.name} переместился на ({new_x}, {new_y})")
+
+    def get_adjacent_enemies(self, unit: 'Unit') -> List[Unit]:
+        # нахождение всех врагов в соседних клетказ 4 направления
+        enemies = []
+        directions = [
+            (0, -1), # вверх
+            (0, 1),  # вниз
+            (-1, 0), # влево
+            (1, 0),  # вправо
+        ]
+
+        for dx, dy in directions:
+            target_x = unit.x + dx
+            target_y = unit.y + dy
+
+            target_unit = self.get_unit_at(target_x, target_y)
+            if target_unit and target_unit.team != unit.team:
+                enemies.append(target_unit)
+
+        return enemies
+
+    def remove_unit(self, unit: 'Unit'):
+        """
+        Удалить юнита с поля (когда он умер).
+        """
+        tile = self.get_tile(unit.x, unit.y)
+        if tile:
+            tile.unit = None
+
+            # Удаляем из списка юнитов
+        if unit in self.units:
+            self.units.remove(unit)
+
+        print(f"🪦 {unit.name} удалён с поля")
 
     # ========== ОТРИСОВКА ==========
 

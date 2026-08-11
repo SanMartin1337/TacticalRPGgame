@@ -36,13 +36,20 @@ class Unit:
         self.has_moved = False
         self.has_attacked = False
         self.is_alive = True
+        self.has_moved = False
+        self.has_attacked = False
+        self.is_alive = True
 
         #  Просто сохраняем готовый спрайт
         self.sprite = sprite
+        # Эффекты
+        self.hit_flash_timer = 0  # Таймер мигания при получении урона
 
     def take_damage(self, damage: int):
         """Нанести урон юниту."""
         self.hp -= damage
+        self.hit_flash_timer = 10  # Мигать 10 кадров
+
         if self.hp <= 0:
             self.hp = 0
             self.is_alive = False
@@ -58,21 +65,34 @@ class Unit:
         self.has_attacked = False
 
     def render(self, surface: pygame.Surface, tile_size: int):
+        """Отрисовка юнита."""
         if not self.is_alive:
             return
 
         pixel_x = self.x * tile_size
         pixel_y = self.y * tile_size
 
-        #  Если есть спрайт — рисуем его
-        if self.sprite:
+        # Если есть спрайт — рисуем его
+        if self.sprite is not None:
             img = self.sprite
-            # Врагов отзеркаливаем, чтобы смотрели на игрока
             if self.team == "enemy":
                 img = pygame.transform.flip(img, True, False)
-            surface.blit(img, (pixel_x, pixel_y))
+
+            # Если мигаем — рисуем красный оверлей
+            if self.hit_flash_timer > 0:
+                # Создаём красную полупрозрачную поверхность
+                red_overlay = pygame.Surface((tile_size, tile_size), pygame.SRCALPHA)
+                red_overlay.fill((255, 0, 0, 128))  # Красный, прозрачность 50%
+
+                # Рисуем спрайт
+                surface.blit(img, (pixel_x, pixel_y))
+                # Поверх рисуем красный слой
+                surface.blit(red_overlay, (pixel_x, pixel_y))
+
+                self.hit_flash_timer -= 1  # Уменьшаем таймер
+            else:
+                surface.blit(img, (pixel_x, pixel_y))
         else:
-            # Иначе рисуем программную фигурку
             self._render_programmatic(surface, tile_size)
 
         self._render_hp_bar(surface, pixel_x, pixel_y, tile_size)
