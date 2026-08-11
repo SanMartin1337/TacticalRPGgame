@@ -1,18 +1,26 @@
+"""
+Игровое поле (Board).
+Здесь хранится сетка клеток, юниты и логика отрисовки.
+"""
+
 import pygame
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from game.units import Unit
+
 
 class Tile:
+    """
+    Класс, представляющий одну клетку на поле.
+    """
+
     def __init__(self, x: int, y: int, tile_type: str = "grass"):
-        """
-        x - координата клетки на поле (номер колонки)
-        y - координата клетки на поле (номер строки)
-        tile_type - тип клетки
-        """
         self.x = x
         self.y = y
         self.tile_type = tile_type
-        self.is_walkable = True # можно ли ходить по этой клетке
-        self.unit = None # юнит стоящий на клетке
+        self.is_walkable = True
+        self.unit = None
 
         if tile_type == "water":
             self.is_walkable = False
@@ -20,93 +28,150 @@ class Tile:
             self.is_walkable = False
 
     def get_color(self) -> Tuple[int, int, int]:
-        """
-        Дает цвет клетки в зависимости от ее типа
-        """
-
+        """Возвращает цвет клетки в зависимости от её типа."""
         colors = {
             "grass": (124, 204, 25),
             "water": (31, 120, 180),
-            "mountain": (139, 214, 175),
+            "mountain": (139, 69, 19),
             "sand": (238, 214, 175),
         }
-        return colors.get(self.tile_type, (124,204,25))
+        return colors.get(self.tile_type, (124, 204, 25))
 
 
-class Board: # setka kletok
-    def __init__(self, width: int = 10, height: int= 10, tile_size: int = 64):
+class Board:
+    """
+    Игровое поле - сетка клеток.
+    """
+
+    def __init__(self, width: int = 10, height: int = 10, tile_size: int = 64):
         self.width = width
         self.height = height
         self.tile_size = tile_size
 
-        # sozdaem dvumerniy massiv kletok
+        #  Состояния выделения
+        self.hovered_tile = None
+        self.selected_tile = None
+
+
+        self.units: List['Unit'] = []
+
+        # Создаём клетки
         self.tiles: List[List[Tile]] = []
         for y in range(height):
             row = []
             for x in range(width):
-                #poumolchaniyi vse kletki grass
                 tile = Tile(x, y, "grass")
                 row.append(tile)
             self.tiles.append(row)
 
-        # prepyatstviya
         self._setup_terrain()
 
     def _setup_terrain(self):
-        """
-        добавляем воду и горы как припятсвие
-        """
-        # добавление озера
-        water_positions = [
-            (3,3), (3,4), (4,3), (4,4), (5,3), (5,4)
-        ]
-        for x,y in water_positions:
-            if 0<= x < self.width and 0<= y < self.height:
+        """Добавляем воду и горы."""
+        water_positions = [(3, 3), (3, 4), (4, 3), (4, 4), (5, 3), (5, 4)]
+        for x, y in water_positions:
+            if 0 <= x < self.width and 0 <= y < self.height:
                 self.tiles[y][x].tile_type = "water"
                 self.tiles[y][x].is_walkable = False
 
-        # добавление гор
-        mountain_positions = [
-            (7,7), (7,8), (8,7), (8,8)
-        ]
-        for x,y in mountain_positions:
-            if 0<= x < self.width and 0<= y < self.height:
+        mountain_positions = [(7, 7), (7, 8), (8, 7), (8, 8)]
+        for x, y in mountain_positions:
+            if 0 <= x < self.width and 0 <= y < self.height:
                 self.tiles[y][x].tile_type = "mountain"
                 self.tiles[y][x].is_walkable = False
 
+    # ========== МЕТОДЫ ДЛЯ РАБОТЫ С КЛЕТКАМИ ==========
+
     def get_tile(self, x: int, y: int) -> Optional[Tile]:
-        if 0<= x < self.width and 0<= y < self.height:
+        """Получить клетку по координатам."""
+        if 0 <= x < self.width and 0 <= y < self.height:
             return self.tiles[y][x]
         return None
 
     def get_pixel_coords(self, x: int, y: int) -> Tuple[int, int]:
-        # преобразовать клекти в пискельные координаты
-        pixel_x = x * self.tile_size
-        pixel_y = y * self.tile_size
-        return pixel_x, pixel_y
-        # возвращаем координаты
+        """Координаты клетки -> пиксели."""
+        return x * self.tile_size, y * self.tile_size
 
     def get_tile_from_pixel_coords(self, pixel_x: int, pixel_y: int) -> Optional[Tile]:
-        # определение клетки по координатам клика
+        """Пиксели -> клетка."""
         tile_x = pixel_x // self.tile_size
         tile_y = pixel_y // self.tile_size
-
         return self.get_tile(tile_x, tile_y)
 
+    def set_hover(self, tile: Optional[Tile]):
+        """ Установить клетку под курсором."""
+        self.hovered_tile = tile
+
+    def select_tile(self, tile: Optional[Tile]):
+        """ Выделить клетку кликом."""
+        self.selected_tile = tile
+
+    # ========== МЕТОДЫ ДЛЯ РАБОТЫ С ЮНИТАМИ ==========
+
+    def add_unit(self, unit: 'Unit'):
+        """Добавить юнита на поле."""
+        self.units.append(unit)
+        tile = self.get_tile(unit.x, unit.y)
+        if tile:
+            tile.unit = unit
+
+    def get_unit_at(self, x: int, y: int) -> Optional['Unit']:
+        """Получить юнита на указанной клетке."""
+        for unit in self.units:
+            if unit.x == x and unit.y == y and unit.is_alive:
+                return unit
+        return None
+
+    def can_move_to(self, x: int, y: int, unit: 'Unit') -> bool:
+        """Проверить, может ли юнит пойти на клетку."""
+        tile = self.get_tile(x, y)
+        if not tile or not tile.is_walkable:
+            return False
+        if self.get_unit_at(x, y):
+            return False
+        return True
+
+    def move_unit(self, unit: 'Unit', new_x: int, new_y: int):
+        """Переместить юнита."""
+        old_tile = self.get_tile(unit.x, unit.y)
+        if old_tile:
+            old_tile.unit = None
+
+        unit.x = new_x
+        unit.y = new_y
+
+        new_tile = self.get_tile(new_x, new_y)
+        if new_tile:
+            new_tile.unit = unit
+
+        print(f" {unit.name} переместился на ({new_x}, {new_y})")
+
+    # ========== ОТРИСОВКА ==========
+
     def render(self, surface: pygame.Surface):
-        # отрисовываем поле в игре
+        """Отрисовать поле и всех юнитов."""
+        # 1. Рисуем клетки
         for y in range(self.height):
             for x in range(self.width):
                 tile = self.tiles[y][x]
-
-                # получаем координаты
                 pixel_x, pixel_y = self.get_pixel_coords(x, y)
-
-                # рисуем клетку
                 rect = pygame.Rect(pixel_x, pixel_y, self.tile_size, self.tile_size)
 
-                # ✅ ДОБАВЬ ЭТУ СТРОКУ - заливаем клетку цветом
+                # Фон клетки
                 pygame.draw.rect(surface, tile.get_color(), rect)
 
-                # рисуем рамку для клетки
+                # Подсветка выделенной клетки (жёлтая рамка)
+                if tile == self.selected_tile:
+                    pygame.draw.rect(surface, (255, 255, 0), rect, 4)
+                # Подсветка клетки под курсором (полупрозрачный слой)
+                elif tile == self.hovered_tile:
+                    highlight = pygame.Surface((self.tile_size, self.tile_size), pygame.SRCALPHA)
+                    highlight.fill((255, 255, 255, 80))
+                    surface.blit(highlight, (pixel_x, pixel_y))
+
+                # Чёрная сетка
                 pygame.draw.rect(surface, (0, 0, 0), rect, 1)
+
+        # 2. Рисуем всех юнитов поверх клеток
+        for unit in self.units:
+            unit.render(surface, self.tile_size)
