@@ -1,14 +1,26 @@
+"""
+Юниты игры (Warrior, Archer, Mage и т.д.)
+"""
+
 import pygame
-from typing import Tuple
+import os
+from typing import Tuple, Optional
 
 
 class Unit:
     """
-    Базовый класс для всех юнитов
+    Базовый класс для всех юнитов.
     """
 
     def __init__(self, x: int, y: int, name: str, hp: int, attack: int,
-                 move_range: int, team: str, color: Tuple[int, int, int]):
+                 move_range: int, team: str, unit_type: str = "warrior",
+                 color: Tuple[int, int, int] = (150, 150, 150),
+                 sprite: Optional[pygame.Surface] = None):  # ← готовая картинка
+        """
+        Args:
+            unit_type: тип юнита (warrior, archer, mage) - для отрисовки
+            sprite: готовый загруженный спрайт (или None)
+        """
         self.x = x
         self.y = y
         self.name = name
@@ -17,6 +29,7 @@ class Unit:
         self.attack = attack
         self.move_range = move_range
         self.team = team
+        self.unit_type = unit_type
         self.color = color
 
         # Состояние юнита
@@ -24,11 +37,11 @@ class Unit:
         self.has_attacked = False
         self.is_alive = True
 
+        # ✅ Просто сохраняем готовый спрайт
+        self.sprite = sprite
 
     def take_damage(self, damage: int):
-        """
-        Нанести урон HP. Если HP <= 0 юнит умирает.
-        """
+        """Нанести урон юниту."""
         self.hp -= damage
         if self.hp <= 0:
             self.hp = 0
@@ -36,58 +49,163 @@ class Unit:
             print(f'💀 {self.name} погиб!')
 
     def heal(self, amount: int):
-        """
-        Полечить юнита.
-        """
+        """Полечить юнита."""
         self.hp = min(self.max_hp, self.hp + amount)
 
     def end_turn(self):
-        """
-        Сбросить состояние в начале нового хода.
-        """
+        """Сбросить состояние в начале нового хода."""
         self.has_moved = False
         self.has_attacked = False
 
     def render(self, surface: pygame.Surface, tile_size: int):
-        """
-        Отрисовка юнита на поле.
-        """
         if not self.is_alive:
             return
 
         pixel_x = self.x * tile_size
         pixel_y = self.y * tile_size
 
-        margin = 8
+        # ✅ Если есть спрайт — рисуем его
+        if self.sprite:
+            img = self.sprite
+            # Врагов отзеркаливаем, чтобы смотрели на игрока
+            if self.team == "enemy":
+                img = pygame.transform.flip(img, True, False)
+            surface.blit(img, (pixel_x, pixel_y))
+        else:
+            # Иначе рисуем программную фигурку
+            self._render_programmatic(surface, tile_size)
+
+        self._render_hp_bar(surface, pixel_x, pixel_y, tile_size)
+        self._render_team_outline(surface, tile_size)
+
+    def _render_programmatic(self, surface: pygame.Surface, tile_size: int):
+        """
+        Рисует стилизованную фигурку программно.
+        """
+        pixel_x = self.x * tile_size
+        pixel_y = self.y * tile_size
         center_x = pixel_x + tile_size // 2
         center_y = pixel_y + tile_size // 2
-        radius = (tile_size - margin * 2) // 2
 
-        # Основной круг
-        pygame.draw.circle(surface, self.color, (center_x, center_y), radius)
+        # Основной цвет зависит от команды
+        if self.team == "player":
+            body_color = (50, 100, 200)  # Синий для игрока
+        else:
+            body_color = (180, 50, 50)  # Красный для врага
 
-        # Контур (ИСПРАВЛЕНО: draw.circle вместо draw.rect)
+        if self.unit_type == "warrior":
+            self._draw_warrior(surface, center_x, center_y, tile_size, body_color)
+        elif self.unit_type == "archer":
+            self._draw_archer(surface, center_x, center_y, tile_size, body_color)
+        elif self.unit_type == "mage":
+            self._draw_mage(surface, center_x, center_y, tile_size, body_color)
+        else:
+            # По умолчанию просто круг
+            pygame.draw.circle(surface, body_color, (center_x, center_y), tile_size // 3)
+
+    def _draw_warrior(self, surface, cx, cy, tile_size, color):
+        """
+        Рисует воина: тело + меч + щит.
+        """
+        body_r = tile_size // 3
+
+        # Тело (круг)
+        pygame.draw.circle(surface, color, (cx, cy), body_r)
+
+        # Шлем (меньший круг сверху)
+        pygame.draw.circle(surface, (100, 100, 100), (cx, cy - body_r + 5), body_r // 2)
+
+        # Меч (прямоугольник справа)
+        sword_rect = pygame.Rect(cx + body_r - 2, cy - 5, 4, 25)
+        pygame.draw.rect(surface, (200, 200, 200), sword_rect)
+        # Рукоятка меча
+        pygame.draw.rect(surface, (80, 50, 20), (cx + body_r - 5, cy + 18, 10, 4))
+
+        # Щит (овал слева)
+        pygame.draw.ellipse(surface, (150, 80, 30),
+                            (cx - body_r - 8, cy - 8, 16, 20))
+        pygame.draw.ellipse(surface, (200, 120, 50),
+                            (cx - body_r - 5, cy - 4, 10, 12))
+
+    def _draw_archer(self, surface, cx, cy, tile_size, color):
+        """
+        Рисует лучника: тело + лук.
+        """
+        body_r = tile_size // 3
+
+        # Тело
+        pygame.draw.circle(surface, color, (cx, cy), body_r)
+
+        # Капюшон
+        pygame.draw.polygon(surface, (50, 100, 50), [
+            (cx - body_r + 3, cy - body_r + 5),
+            (cx + body_r - 3, cy - body_r + 5),
+            (cx, cy - body_r - 10)
+        ])
+
+        # Лук (дуга)
+        pygame.draw.arc(surface, (139, 69, 19),
+                        (cx + body_r - 5, cy - 15, 20, 30),
+                        3.14 / 2, 3 * 3.14 / 2, 3)
+
+        # Стрела
+        pygame.draw.line(surface, (150, 150, 150),
+                         (cx + body_r + 5, cy), (cx + body_r + 20, cy), 2)
+        # Наконечник
+        pygame.draw.polygon(surface, (200, 200, 200), [
+            (cx + body_r + 20, cy - 3),
+            (cx + body_r + 20, cy + 3),
+            (cx + body_r + 26, cy)
+        ])
+
+    def _draw_mage(self, surface, cx, cy, tile_size, color):
+        """
+        Рисует мага: тело + шляпа + посох.
+        """
+        body_r = tile_size // 3
+
+        # Тело
+        pygame.draw.circle(surface, color, (cx, cy), body_r)
+
+        # Остроконечная шляпа
+        pygame.draw.polygon(surface, (80, 30, 120), [
+            (cx - body_r, cy - body_r + 8),
+            (cx + body_r, cy - body_r + 8),
+            (cx, cy - body_r - 20)
+        ])
+        # Звезда на шляпе
+        pygame.draw.circle(surface, (255, 255, 100), (cx, cy - body_r - 5), 3)
+
+        # Посох
+        pygame.draw.line(surface, (100, 60, 30),
+                         (cx - body_r - 5, cy - 15),
+                         (cx - body_r - 5, cy + 20), 3)
+        # Магический шар
+        pygame.draw.circle(surface, (150, 100, 255), (cx - body_r - 5, cy - 18), 6)
+        pygame.draw.circle(surface, (200, 150, 255), (cx - body_r - 7, cy - 20), 2)
+
+    def _render_team_outline(self, surface, tile_size):
+        """
+        Рисует контур вокруг юнита цветом команды.
+        """
+        pixel_x = self.x * tile_size
+        pixel_y = self.y * tile_size
+
         outline_color = (0, 255, 0) if self.team == "player" else (255, 0, 0)
-        pygame.draw.circle(surface, outline_color, (center_x, center_y), radius, 3)
-
-        # Полоска HP
-        self._render_hp_bar(surface, pixel_x, pixel_y, tile_size)
+        rect = pygame.Rect(pixel_x + 2, pixel_y + 2, tile_size - 4, tile_size - 4)
+        pygame.draw.rect(surface, outline_color, rect, 2)
 
     def _render_hp_bar(self, surface: pygame.Surface, pixel_x: int,
                        pixel_y: int, tile_size: int):
-        """
-        Рисуем полоску HP над юнитом.
-        """
+        """Рисуем полоску HP."""
         bar_width = tile_size - 10
         bar_height = 5
         bar_x = pixel_x + 5
         bar_y = pixel_y + 3
 
-        # Фон (серый)
         pygame.draw.rect(surface, (50, 50, 50),
                          (bar_x, bar_y, bar_width, bar_height))
 
-        # Заполнение
         hp_ratio = self.hp / self.max_hp
         fill_width = int(bar_width * hp_ratio)
 

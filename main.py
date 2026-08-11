@@ -1,7 +1,7 @@
 """
 Tactical RPG - Main Entry Point
 """
-
+from game.sprites import SpriteLoader
 import pygame
 import sys
 from game.board import Board
@@ -82,35 +82,39 @@ def render(screen, board: Board):
     pygame.display.flip()
 
 
+from game.sprites import SpriteLoader
+
+
 def main():
     screen, clock, FPS = initialize_game()
 
-    # Создаём поле
-    board = Board(width=10, height=10, tile_size=64)
+    # ✅ Создаём загрузчик спрайтов
+    loader = SpriteLoader()
 
-    # ✅ НОВОЕ: Создаём игрока
+    # ✅ Большая карта 16x12 = 1024x768 — окно заполнено полностью!
+    board = Board(width=16, height=12, tile_size=64, sprite_loader=loader)
+
+    # ✅ Впиши сюда номера спрайтов из просмотрщика!
     player = Unit(
-        x=0, y=0,
-        name="Игрок",
-        hp=100,
-        attack=20,
-        move_range=3,
-        team="player",
-        color=(50, 150, 255)  # Синий
+        x=0, y=0, name="Игрок-Воин", hp=100, attack=20, move_range=3,
+        team="player", unit_type="warrior",
+        sprite=loader.get("tile_0085.png")  # твой персонаж
     )
     board.add_unit(player)
 
-    # Создаём врага для теста
-    enemy = Unit(
-        x=8, y=2,
-        name="Гоблин",
-        hp=50,
-        attack=10,
-        move_range=2,
-        team="enemy",
-        color=(255, 100, 100)  # Красный
+    enemy1 = Unit(
+        x=14, y=2, name="Гоблин-Лучник", hp=50, attack=15, move_range=2,
+        team="enemy", unit_type="archer",
+        sprite=loader.get("tile_0109.png")  # враг 1
     )
-    board.add_unit(enemy)
+    board.add_unit(enemy1)
+
+    enemy2 = Unit(
+        x=10, y=10, name="Тёмный Маг", hp=40, attack=25, move_range=1,
+        team="enemy", unit_type="mage",
+        sprite=loader.get("tile_0111.png")  # враг 2
+    )
+    board.add_unit(enemy2)
 
     running = True
     while running:
