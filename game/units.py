@@ -37,7 +37,7 @@ class Unit:
         self.has_attacked = False
         self.is_alive = True
 
-        # ✅ Просто сохраняем готовый спрайт
+        #  Просто сохраняем готовый спрайт
         self.sprite = sprite
 
     def take_damage(self, damage: int):
@@ -64,7 +64,7 @@ class Unit:
         pixel_x = self.x * tile_size
         pixel_y = self.y * tile_size
 
-        # ✅ Если есть спрайт — рисуем его
+        #  Если есть спрайт — рисуем его
         if self.sprite:
             img = self.sprite
             # Врагов отзеркаливаем, чтобы смотрели на игрока

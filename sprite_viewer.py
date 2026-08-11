@@ -20,7 +20,7 @@ def main():
     pygame.init()
 
     if not os.path.exists(TILES_DIR):
-        print(f"❌ Папка не найдена: {TILES_DIR}")
+        print(f" Папка не найдена: {TILES_DIR}")
         print("Распакуй пак в assets/tiny-dungeon/")
         sys.exit(1)
 
@@ -47,13 +47,13 @@ def main():
                 running = False
             if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                 running = False
-            # ✅ Клик по спрайту — печатаем имя файла
+            #  Клик по спрайту — печатаем имя файла
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 col = event.pos[0] // CELL
                 row = event.pos[1] // CELL
                 idx = row * COLS + col
                 if idx < len(sprites):
-                    print(f"✅ Выбран: {sprites[idx][0]}")
+                    print(f" Выбран: {sprites[idx][0]}")
 
         screen.fill((40, 40, 40))
         for i, (fname, img) in enumerate(sprites):

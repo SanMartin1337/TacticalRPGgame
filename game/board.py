@@ -14,7 +14,6 @@ class Tile:
     """
     Класс, представляющий одну клетку на поле.
     """
-
     def __init__(self, x: int, y: int, tile_type: str = "grass"):
         self.x = x
         self.y = y
@@ -41,8 +40,8 @@ class Tile:
 class Board:
     # ✅ Сюда впиши номера спрайтов, которые выбрал в просмотрщике!
     TILE_SPRITES = {
-        "grass": "tile_0049.png",  # пол/трава
-        "water": "tile_0040.png",  # вода
+        "grass": "tile_0049.png",     # пол/трава
+        "water": "tile_0040.png",     # вода
         "mountain": "tile_0014.png",  # стена/горы
     }
 
@@ -51,7 +50,7 @@ class Board:
         self.width = width
         self.height = height
         self.tile_size = tile_size
-        self.sprite_loader = sprite_loader  # ✅ загрузчик спрайтов
+        self.sprite_loader = sprite_loader   #  загрузчик спрайтов
 
         self.hovered_tile = None
         self.selected_tile = None
@@ -80,18 +79,83 @@ class Board:
                 self.tiles[y][x].tile_type = "mountain"
                 self.tiles[y][x].is_walkable = False
 
-    # ... (get_tile, get_pixel_coords, get_tile_from_pixel_coords,
-    #      set_hover, select_tile, add_unit, get_unit_at,
-    #      can_move_to, move_unit — остаются БЕЗ ИЗМЕНЕНИЙ) ...
+    # ========== МЕТОДЫ ДЛЯ РАБОТЫ С КЛЕТКАМИ ==========
+
+    def get_tile(self, x: int, y: int) -> Optional[Tile]:
+        """Получить клетку по координатам."""
+        if 0 <= x < self.width and 0 <= y < self.height:
+            return self.tiles[y][x]
+        return None
+
+    def get_pixel_coords(self, x: int, y: int) -> Tuple[int, int]:
+        """Координаты клетки -> пиксели."""
+        return x * self.tile_size, y * self.tile_size
+
+    def get_tile_from_pixel_coords(self, pixel_x: int, pixel_y: int) -> Optional[Tile]:
+        """Пиксели -> клетка."""
+        tile_x = pixel_x // self.tile_size
+        tile_y = pixel_y // self.tile_size
+        return self.get_tile(tile_x, tile_y)
+
+    def set_hover(self, tile: Optional[Tile]):
+        """ Установить клетку под курсором."""
+        self.hovered_tile = tile
+
+    def select_tile(self, tile: Optional[Tile]):
+        """ Выделить клетку кликом."""
+        self.selected_tile = tile
+
+    # ========== МЕТОДЫ ДЛЯ РАБОТЫ С ЮНИТАМИ ==========
+
+    def add_unit(self, unit: 'Unit'):
+        """ Добавить юнита на поле."""
+        self.units.append(unit)
+        tile = self.get_tile(unit.x, unit.y)
+        if tile:
+            tile.unit = unit
+
+    def get_unit_at(self, x: int, y: int) -> Optional['Unit']:
+        """Получить юнита на указанной клетке."""
+        for unit in self.units:
+            if unit.x == x and unit.y == y and unit.is_alive:
+                return unit
+        return None
+
+    def can_move_to(self, x: int, y: int, unit: 'Unit') -> bool:
+        """Проверить, может ли юнит пойти на клетку."""
+        tile = self.get_tile(x, y)
+        if not tile or not tile.is_walkable:
+            return False
+        if self.get_unit_at(x, y):
+            return False
+        return True
+
+    def move_unit(self, unit: 'Unit', new_x: int, new_y: int):
+        """Переместить юнита."""
+        old_tile = self.get_tile(unit.x, unit.y)
+        if old_tile:
+            old_tile.unit = None
+
+        unit.x = new_x
+        unit.y = new_y
+
+        new_tile = self.get_tile(new_x, new_y)
+        if new_tile:
+            new_tile.unit = unit
+
+        print(f"🚶 {unit.name} переместился на ({new_x}, {new_y})")
+
+    # ========== ОТРИСОВКА ==========
 
     def render(self, surface: pygame.Surface):
+        """Отрисовать поле и всех юнитов."""
         for y in range(self.height):
             for x in range(self.width):
                 tile = self.tiles[y][x]
                 pixel_x, pixel_y = self.get_pixel_coords(x, y)
                 rect = pygame.Rect(pixel_x, pixel_y, self.tile_size, self.tile_size)
 
-                # ✅ Пытаемся нарисовать спрайт клетки
+                #  Пытаемся нарисовать спрайт клетки
                 sprite = None
                 if self.sprite_loader:
                     sprite_name = self.TILE_SPRITES.get(tile.tile_type, "")

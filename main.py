@@ -7,7 +7,7 @@ import sys
 from game.board import Board
 from game.units import Unit
 
-# ✅ Глобальная переменная: текущий выбранный юнит игрока
+#  Глобальная переменная: текущий выбранный юнит игрока
 player_unit = None
 
 
@@ -88,13 +88,13 @@ from game.sprites import SpriteLoader
 def main():
     screen, clock, FPS = initialize_game()
 
-    # ✅ Создаём загрузчик спрайтов
+    #  Создаём загрузчик спрайтов
     loader = SpriteLoader()
 
-    # ✅ Большая карта 16x12 = 1024x768 — окно заполнено полностью!
+    #  Большая карта 16x12 = 1024x768 — окно заполнено полностью!
     board = Board(width=16, height=12, tile_size=64, sprite_loader=loader)
 
-    # ✅ Впиши сюда номера спрайтов из просмотрщика!
+    #  Впиши сюда номера спрайтов из просмотрщика!
     player = Unit(
         x=0, y=0, name="Игрок-Воин", hp=100, attack=20, move_range=3,
         team="player", unit_type="warrior",
