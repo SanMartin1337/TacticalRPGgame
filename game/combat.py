@@ -44,6 +44,18 @@ class FloatingText:
         self.age += 1
         return self.age < self.duration
 
+    def render_at(self, surface: pygame.Surface, x: int, y: int):
+        """Нарисовать текст в указанных экранных координатах."""
+        alpha = max(0, 255 - int(self.age * (255 / self.duration)))
+
+        shadow_copy = self.shadow_surface.copy()
+        shadow_copy.set_alpha(alpha)
+        text_copy = self.surface.copy()
+        text_copy.set_alpha(alpha)
+
+        surface.blit(shadow_copy, (x + 2, y + 2))
+        surface.blit(text_copy, (x, y))
+
     def render(self, surface: pygame.Surface):
         """
         Нарисовать текст с тенью.
@@ -104,10 +116,14 @@ class CombatSystem:
         # Удаляем устаревшие тексты
         self.floating_texts = [t for t in self.floating_texts if t.update()]
 
-    def render(self, surface: pygame.Surface):
+    def render(self, surface: pygame.Surface, camera=None):
         """Нарисовать все эффекты."""
         for text in self.floating_texts:
-            text.render(surface)
+            if camera:
+                screen_x, screen_y = camera.apply(int(text.x), int(text.y))
+                text.render_at(surface, screen_x, screen_y)
+            else:
+                text.render(surface)
 
     def add_aggro_text(self, x: int, y: int):
         """Добавить всплывающий '!' когда враг заметил игрока."""

@@ -12,7 +12,6 @@ class EnemyAI:
     """
     ИИ для управления врагами.
     """
-
     @staticmethod
     def take_turn(enemy: Unit, board: Board, player: Unit) -> List[dict]:
         """
@@ -27,35 +26,29 @@ class EnemyAI:
             Список событий (для анимации)
         """
         events = []
-        # LEASH-механика: враг заагрен, но игрок убежал далеко — враг успокаивается
-        if enemy.is_aggro:
-            if enemy.distance_to(player) > enemy.aggro_range + 3:
-                enemy.is_aggro = False
-                print(f" {enemy.name} успокоился и потерял вас из виду")
-                enemy.end_turn()
-                return events
 
         if not enemy.is_alive or not player.is_alive:
             return events
 
-        @staticmethod
-        def take_turn(enemy: Unit, board: Board, player: Unit) -> List[dict]:
-            events = []
-
-            if not enemy.is_alive or not player.is_alive:
+        #  LEASH-механика: враг заагрен, но игрок убежал далеко — враг успокаивается
+        if enemy.is_aggro:
+            if enemy.distance_to(player) > enemy.aggro_range + 3:
+                enemy.is_aggro = False
+                print(f"😌 {enemy.name} успокоился и потерял вас из виду")
+                enemy.end_turn()
                 return events
 
-            #  ПРОВЕРКА АГГРО: враг действует только если заметил игрока
-            if not enemy.is_aggro:
-                if enemy.distance_to(player) <= enemy.aggro_range:
-                    # Игрок подошёл близко — враг замечает его!
-                    enemy.is_aggro = True
-                    print(f"⚠️ {enemy.name} заметил вас!")
-                    events.append({"type": "aggro", "unit": enemy})
-                else:
-                    # Игрок далеко — враг просто стоит и ничего не делает
-                    enemy.end_turn()
-                    return events
+        # враг действует только если заметил игрока
+        if not enemy.is_aggro:
+            if enemy.distance_to(player) <= enemy.aggro_range:
+                # Игрок подошёл близко — враг замечает его!
+                enemy.is_aggro = True
+                print(f"⚠️ {enemy.name} заметил вас!")
+                events.append({"type": "aggro", "unit": enemy})
+            else:
+                # Игрок далеко — враг просто стоит и ничего не делает
+                enemy.end_turn()
+                return events
 
         # 1. Пробуем атаковать игрока если можем
         if enemy.can_attack(player):

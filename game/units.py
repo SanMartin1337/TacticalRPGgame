@@ -106,13 +106,17 @@ class Unit:
         self.has_moved = False
         self.has_attacked = False
 
-    def render(self, surface: pygame.Surface, tile_size: int):
+    def render(self, surface: pygame.Surface, tile_size: int, camera=None):
         """Отрисовка юнита."""
         if not self.is_alive:
             return
 
         pixel_x = self.x * tile_size
         pixel_y = self.y * tile_size
+
+        # Применяем камеру
+        if camera:
+            pixel_x, pixel_y = camera.apply(pixel_x, pixel_y)
 
         # Если есть спрайт — рисуем его
         if self.sprite is not None:
