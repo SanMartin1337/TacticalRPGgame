@@ -4,6 +4,7 @@
 """
 
 import pygame
+import random
 from typing import List, Tuple, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -11,57 +12,61 @@ if TYPE_CHECKING:
 
 
 class Tile:
-    def __init__(self, x: int, y: int, tile_type: str = "floor1"):
+    """
+    Класс, представляющий одну клетку на поле.
+    """
+    def __init__(self, x: int, y: int, tile_type: str = "floor"):
+        """
+        Args:
+            x: Координата X клетки (номер колонки)
+            y: Координата Y клетки (номер строки)
+            tile_type: Тип клетки (floor, water, wall, chest_closed и т.д.)
+        """
         self.x = x
         self.y = y
         self.tile_type = tile_type
         self.is_walkable = True
         self.unit = None
 
-        # ✅ Свойства для разных типов
-        self.damage_on_step = 0
-        self.is_interactive = False  # можно взаимодействовать (сундук, дверь)
-        self.is_opened = False  # открыт ли сундук/дверь
-        self.loot = None  # что внутри сундука
+        # ✅ Свойства для разных типов тайлов
+        self.damage_on_step = 0      # урон при наступании (лава)
+        self.is_interactive = False  # можно ли взаимодействовать (сундук, дверь)
+        self.is_opened = False       # открыт ли сундук/дверь
+        self.loot = None             # что внутри сундука (словарь)
 
         # Настраиваем свойства в зависимости от типа
         self._setup_properties()
 
     def _setup_properties(self):
         """Настраивает свойства тайла в зависимости от типа."""
-        # Непроходимые тайлы
-        if self.tile_type in ["wall", "wall_corner", "water", "pit",
-                              "chest_closed", "door_closed", "pillar", "barrel"]:
+        # Непроходимые тайлы (препятствия)
+        if self.tile_type in ["water", "mountain", "wall",
+                              "chest_closed", "door_closed"]:
             self.is_walkable = False
 
-        # Опасные тайлы (проходимые но наносят урон)
+        # Опасные тайлы (можно пройти, но получишь урон)
         elif self.tile_type == "lava":
             self.damage_on_step = 15
             self.is_walkable = True
 
-        # Интерактивные тайлы
-        elif self.tile_type in ["chest_closed", "chest_open", "door_closed", "door_open"]:
+        # Интерактивные объекты
+        elif self.tile_type in ["chest_closed", "chest_open",
+                                "door_closed", "door_open"]:
             self.is_interactive = True
 
-        # Проходимые декорации
-        elif self.tile_type in ["torch", "bones"]:
+        # Все остальные (пол, открытый сундук, открытая дверь) — проходимы
+        else:
             self.is_walkable = True
 
     def get_color(self) -> Tuple[int, int, int]:
         """Fallback цвет если спрайт не найден."""
         colors = {
-            "floor1": (124, 204, 25),
+            "floor": (124, 204, 25),
             "floor2": (140, 180, 40),
-            "floor3": (100, 160, 20),
-            "wall": (80, 80, 80),
-            "wall_corner": (100, 100, 100),
             "water": (31, 120, 180),
+            "mountain": (139, 69, 19),
+            "wall": (80, 80, 80),
             "lava": (255, 100, 0),
-            "pit": (40, 40, 40),
-            "torch": (255, 200, 100),
-            "pillar": (150, 150, 150),
-            "bones": (220, 220, 200),
-            "barrel": (139, 90, 43),
             "chest_closed": (160, 82, 45),
             "chest_open": (180, 100, 50),
             "door_closed": (101, 67, 33),
@@ -70,191 +75,197 @@ class Tile:
         return colors.get(self.tile_type, (124, 204, 25))
 
     def get_overlay_color(self) -> Optional[Tuple[int, int, int, int]]:
-        """Оверлей для опасных тайлов."""
+        """Возвращает цвет оверлея для опасных тайлов (лава светится)."""
         if self.tile_type == "lava":
-            return (255, 100, 0, 100)
+            return (255, 100, 0, 80)  # оранжевое свечение
         return None
 
 
 class Board:
-    # ✅ Все типы тайлов из пака Kenney
+    """
+    Игровое поле — сетка клеток с юнитами и препятствиями.
+    """
+
+    # ✅ Все типы тайлов. Замени номера на те, что выбрал в sprite_viewer!
     TILE_SPRITES = {
-        # Полы (разные варианты для разнообразия)
-        "floor1": "tile_0049.png",
-        "floor2": "tile_0050.png",
-        "floor3": "tile_0051.png",
+        # === ПОЛЫ ===
+        "floor": "tile_0049.png",      # основной пол
+        "floor2": "tile_0050.png",     # альтернативный пол
 
-        # Препятствия
-        "wall": "tile_0014.png",
-        "wall_corner": "tile_0015.png",
+        # === ПРЕПЯТСТВИЯ ===
+        "water": "tile_0040.png",      # вода (непроходима)
+        "mountain": "tile_0014.png",   # горы (непроходимы)
+        "wall": "tile_0015.png",       # стены подземелья
 
-        # Опасные зоны
-        "water": "tile_0040.png",
-        "lava": "tile_0041.png",
-        "pit": "tile_0042.png",  # яма
+        # === ИНТЕРАКТИВНЫЕ ===
+        "chest_closed": "tile_0080.png",   # закрытый сундук
+        "chest_open": "tile_0081.png",     # открытый сундук
+        "door_closed": "tile_0082.png",    # закрытая дверь
+        "door_open": "tile_0083.png",      # открытая дверь
 
-        # Декорации (проходимые но красивые)
-        "torch": "tile_0060.png",
-        "pillar": "tile_0061.png",
-        "bones": "tile_0062.png",
-        "barrel": "tile_0063.png",
-
-        # Интерактивные объекты
-        "chest_closed": "tile_0080.png",
-        "chest_open": "tile_0081.png",
-        "door_closed": "tile_0082.png",
-        "door_open": "tile_0083.png",
+        # === ОПАСНЫЕ ===
+        "lava": "tile_0041.png",       # лава (наносит урон)
     }
 
-    def __init__(self, width: int = 16, height: int = 12, tile_size: int = 64,
+    def __init__(self, width: int = 32, height: int = 24, tile_size: int = 64,
                  sprite_loader=None):
+        """
+        Args:
+            width: Ширина поля в клетках
+            height: Высота поля в клетках
+            tile_size: Размер одной клетки в пикселях
+            sprite_loader: Загрузчик спрайтов (SpriteLoader)
+        """
         self.width = width
         self.height = height
         self.tile_size = tile_size
-        self.sprite_loader = sprite_loader   #  загрузчик спрайтов
+        self.sprite_loader = sprite_loader
 
+        # Состояния выделения
         self.hovered_tile = None
         self.selected_tile = None
+
+        # Список всех юнитов на поле
         self.units: List['Unit'] = []
 
+        # ✅ ВСЕ КЛЕТКИ ПО УМОЛЧАНИЮ — ПОЛ
         self.tiles: List[List[Tile]] = []
         for y in range(height):
             row = []
             for x in range(width):
-                row.append(Tile(x, y, "grass"))
+                row.append(Tile(x, y, "floor"))
             self.tiles.append(row)
 
+        # Поверх пола расставляем препятствия
         self._setup_terrain()
 
     def _setup_terrain(self):
         """
-        Генерирует большую карту 32x24 с разнообразными зонами.
+        Генерирует карту 32x24 с разнообразными зонами:
+        - Стартовая комната (безопасно)
+        - Озеро в центре (обход)
+        - Горная гряда (препятствие)
+        - Лавовая река с мостом (опасно)
+        - Лабиринт из стен
+        - Сундуки с лутом (4 шт)
+        - Двери в ключевых точках
         """
-        import random
-        random.seed(42)
+        random.seed(42)  # Фиксируем seed — карта одинаковая при каждом запуске
 
-        # === ЗОНА 1: Стартовая комната (левый верх) ===
-        # Стены комнаты
+        # ============================================
+        # ЗОНА 1: Стартовая комната (левый верх, безопасно)
+        # Координаты: x=0..7, y=0..5
+        # ============================================
+
+        # Стены стартовой комнаты (коробка 8x6)
         for x in range(0, 8):
             self.tiles[0][x].tile_type = "wall"
-            self.tiles[0][x].is_walkable = False
             self.tiles[5][x].tile_type = "wall"
-            self.tiles[5][x].is_walkable = False
 
         for y in range(0, 6):
             self.tiles[y][0].tile_type = "wall"
-            self.tiles[y][0].is_walkable = False
             self.tiles[y][7].tile_type = "wall"
-            self.tiles[y][7].is_walkable = False
 
-        # Дверь из стартовой комнаты
+        # Дверь в правой стене (выход из стартовой комнаты)
         self.tiles[3][7].tile_type = "door_closed"
-        self.tiles[3][7].is_walkable = False
-        self.tiles[3][7].is_interactive = True
 
-        # Факелы в стартовой комнате
-        self.tiles[1][1].tile_type = "torch"
-        self.tiles[4][6].tile_type = "torch"
+        # ============================================
+        # ЗОНА 2: Озеро в центре (большой водоём)
+        # Координаты: x=14..18, y=9..13
+        # ============================================
 
-        # === ЗОНА 2: Коридор с ловушками ===
-        # Лава в коридоре
-        for x in range(10, 15):
-            self.tiles[3][x].tile_type = "lava"
-            self.tiles[3][x].damage_on_step = 15
+        # Основное озеро
+        for x in range(14, 19):
+            for y in range(9, 14):
+                self.tiles[y][x].tile_type = "water"
 
-        # Кости на полу
-        self.tiles[3][9].tile_type = "bones"
-        self.tiles[3][16].tile_type = "bones"
+        # Неровные берега (делаем озеро более естественным)
+        extra_water = [(13, 10), (13, 11), (19, 11), (19, 12),
+                       (15, 8), (16, 8), (15, 14), (16, 14)]
+        for x, y in extra_water:
+            if 0 <= x < self.width and 0 <= y < self.height:
+                self.tiles[y][x].tile_type = "water"
 
-        # === ЗОНА 3: Большое озеро (центр) ===
-        for x in range(16, 24):
-            for y in range(8, 14):
-                if 0 <= x < self.width and 0 <= y < self.height:
-                    # Делаем берег неровным
-                    if random.random() > 0.2:
-                        self.tiles[y][x].tile_type = "water"
-                        self.tiles[y][x].is_walkable = False
+        # ============================================
+        # ЗОНА 3: Горная гряда (правая часть карты)
+        # Координаты: x=25..30, y=2..6
+        # ============================================
 
-        # Колонны вокруг озера
-        pillar_positions = [(15, 8), (15, 13), (24, 8), (24, 13)]
-        for px, py in pillar_positions:
-            if 0 <= px < self.width and 0 <= py < self.height:
-                self.tiles[py][px].tile_type = "pillar"
-                self.tiles[py][px].is_walkable = False
+        for x in range(25, 31):
+            for y in range(2, 7):
+                # Делаем гряду неровной — не все клетки горы
+                if random.random() > 0.3:  # 70% клеток — горы
+                    self.tiles[y][x].tile_type = "mountain"
 
-        # === ЗОНА 4: Сокровищница (правый верх) ===
-        # Стены сокровищницы
-        for x in range(26, 32):
-            self.tiles[2][x].tile_type = "wall"
-            self.tiles[2][x].is_walkable = False
-            self.tiles[7][x].tile_type = "wall"
-            self.tiles[7][x].is_walkable = False
+        # ============================================
+        # ЗОНА 4: Лавовая река (горизонтально через карту)
+        # Координаты: x=5..27, y=18..19 (две полосы)
+        # ============================================
 
-        for y in range(2, 8):
-            self.tiles[y][26].tile_type = "wall"
-            self.tiles[y][26].is_walkable = False
-            self.tiles[y][31].tile_type = "wall"
-            self.tiles[y][31].is_walkable = False
+        # Создаём лавовую реку
+        for x in range(5, 28):
+            # Прерывистая лава (с дырками для разнообразия)
+            if random.random() > 0.1:  # 90% заполнение
+                self.tiles[18][x].tile_type = "lava"
+                self.tiles[19][x].tile_type = "lava"
 
-        # Дверь в сокровищницу
-        self.tiles[5][26].tile_type = "door_closed"
-        self.tiles[5][26].is_walkable = False
-        self.tiles[5][26].is_interactive = True
+        # МОСТ через лаву (проходимая секция)
+        for x in range(15, 18):
+            for y in range(18, 20):
+                self.tiles[y][x].tile_type = "floor"
 
-        # Сундуки с сокровищами
-        chest_positions = [(27, 3), (29, 3), (28, 6), (30, 6)]
+        # ============================================
+        # ЗОНА 5: Лабиринт (правый нижний угол)
+        # Координаты: x=22..30, y=12..17
+        # ============================================
+
+        # Горизонтальные стены лабиринта
+        for x in range(22, 31):
+            if x % 2 == 0:  # Через одну клетку
+                self.tiles[13][x].tile_type = "wall"
+                self.tiles[16][x].tile_type = "wall"
+
+        # Вертикальные стены лабиринта
+        for y in range(12, 18):
+            if y % 2 == 0:
+                self.tiles[y][25].tile_type = "wall"
+                self.tiles[y][28].tile_type = "wall"
+
+        # Вход в лабиринт
+        self.tiles[13][22].tile_type = "door_closed"
+
+        # ============================================
+        # ЗОНА 6: Сундуки с сокровищами (разбросаны по карте)
+        # ============================================
+
+        chest_positions = [
+            (2, 2),     # В стартовой комнате (стартовый лут)
+            (20, 3),    # Вверху справа (за озером)
+            (28, 14),   # В лабиринте (трудно добраться)
+            (10, 22),   # За лавовой рекой (через мост)
+        ]
+
         for cx, cy in chest_positions:
             if 0 <= cx < self.width and 0 <= cy < self.height:
                 self.tiles[cy][cx].tile_type = "chest_closed"
-                self.tiles[cy][cx].is_walkable = False
-                self.tiles[cy][cx].is_interactive = True
-                self.tiles[cy][cx].loot = {"coins": 50, "item": "potion"}
+                self.tiles[cy][cx].loot = {
+                    "coins": random.randint(30, 80),
+                }
 
-        # === ЗОНА 5: Лавовая река (низ) ===
-        for x in range(5, 27):
-            for y in range(18, 21):
-                if 0 <= x < self.width and 0 <= y < self.height:
-                    self.tiles[y][x].tile_type = "lava"
-                    self.tiles[y][x].damage_on_step = 15
+        # ============================================
+        # ЗОНА 7: Случайное разнообразие полов
+        # ============================================
 
-        # Мост через лаву
-        for x in range(14, 18):
-            for y in range(18, 21):
-                if 0 <= x < self.width and 0 <= y < self.height:
-                    self.tiles[y][x].tile_type = "floor1"
-                    self.tiles[y][x].damage_on_step = 0
-
-        # === ЗОНА 6: Лабиринт (левый низ) ===
-        # Вертикальные стены
-        for y in range(12, 22):
-            if y % 2 == 0:
-                for x in range(2, 10):
-                    if x % 3 == 0:
-                        self.tiles[y][x].tile_type = "wall"
-                        self.tiles[y][x].is_walkable = False
-
-        # Горизонтальные стены
-        for x in range(2, 10):
-            if x % 2 == 0:
-                for y in range(13, 21):
-                    if y % 4 == 0:
-                        self.tiles[y][x].tile_type = "wall"
-                        self.tiles[y][x].is_walkable = False
-
-        # Бочки в лабиринте
-        barrel_positions = [(3, 13), (7, 15), (5, 19), (8, 17)]
-        for bx, by in barrel_positions:
-            if 0 <= bx < self.width and 0 <= by < self.height:
-                self.tiles[by][bx].tile_type = "barrel"
-                self.tiles[by][bx].is_walkable = False
-
-        # === РАЗНООБРАЗИЕ ПОЛОВ ===
-        # Случайно меняем типы полов для визуального разнообразия
         for y in range(self.height):
             for x in range(self.width):
-                if self.tiles[y][x].tile_type == "floor1":
-                    if random.random() < 0.3:
-                        self.tiles[y][x].tile_type = random.choice(["floor1", "floor2", "floor3"])
+                if self.tiles[y][x].tile_type == "floor":
+                    # 15% клеток — альтернативный пол
+                    if random.random() < 0.15:
+                        self.tiles[y][x].tile_type = "floor2"
+
+        print(f"✅ Карта сгенерирована: {self.width}x{self.height}")
+        print(f"   Сундуков: {len(chest_positions)}")
+        print(f"   Озеро в центре, лава внизу, лабиринт справа")
 
     # ========== МЕТОДЫ ДЛЯ РАБОТЫ С КЛЕТКАМИ ==========
 
@@ -275,21 +286,32 @@ class Board:
         return self.get_tile(tile_x, tile_y)
 
     def set_hover(self, tile: Optional[Tile]):
-        """ Установить клетку под курсором."""
+        """Установить клетку под курсором."""
         self.hovered_tile = tile
 
     def select_tile(self, tile: Optional[Tile]):
-        """ Выделить клетку кликом."""
+        """Выделить клетку кликом."""
         self.selected_tile = tile
 
     # ========== МЕТОДЫ ДЛЯ РАБОТЫ С ЮНИТАМИ ==========
 
     def add_unit(self, unit: 'Unit'):
-        """ Добавить юнита на поле."""
+        """Добавить юнита на поле."""
         self.units.append(unit)
         tile = self.get_tile(unit.x, unit.y)
         if tile:
             tile.unit = unit
+
+    def remove_unit(self, unit: 'Unit'):
+        """Удалить юнита с поля (когда он умер)."""
+        tile = self.get_tile(unit.x, unit.y)
+        if tile:
+            tile.unit = None
+
+        if unit in self.units:
+            self.units.remove(unit)
+
+        print(f"🪦 {unit.name} удалён с поля")
 
     def get_unit_at(self, x: int, y: int) -> Optional['Unit']:
         """Получить юнита на указанной клетке."""
@@ -323,9 +345,7 @@ class Board:
         print(f"🚶 {unit.name} переместился на ({new_x}, {new_y})")
 
     def get_attack_targets(self, unit: 'Unit') -> List['Unit']:
-        """
-        Найти всех врагов в радиусе атаки юнита.
-        """
+        """Найти всех врагов в радиусе атаки юнита."""
         targets = []
         for other_unit in self.units:
             if other_unit == unit:
@@ -334,11 +354,25 @@ class Board:
                 targets.append(other_unit)
         return targets
 
+    def get_adjacent_enemies(self, unit: 'Unit') -> List['Unit']:
+        """Найти всех врагов на соседних клетках (4 направления)."""
+        enemies = []
+        directions = [(0, -1), (0, 1), (-1, 0), (1, 0)]
+
+        for dx, dy in directions:
+            target_x = unit.x + dx
+            target_y = unit.y + dy
+            target_unit = self.get_unit_at(target_x, target_y)
+
+            if target_unit and target_unit.team != unit.team:
+                enemies.append(target_unit)
+
+        return enemies
+
     def find_path_step(self, start_x: int, start_y: int,
                        target_x: int, target_y: int, unit: 'Unit') -> Optional[Tuple[int, int]]:
         """
         Найти следующий шаг на пути к цели.
-        Возвращает (x, y) следующей клетки или None если пути нет.
         Использует жадный алгоритм — идёт в направлении цели.
         """
         best_step = None
@@ -346,8 +380,8 @@ class Board:
 
         # Проверяем все 8 направлений (включая диагонали)
         directions = [
-            (0, -1), (0, 1), (-1, 0), (1, 0),  # 4 основных
-            (-1, -1), (-1, 1), (1, -1), (1, 1)  # 4 диагонали
+            (0, -1), (0, 1), (-1, 0), (1, 0),   # 4 основных
+            (-1, -1), (-1, 1), (1, -1), (1, 1)   # 4 диагонали
         ]
 
         for dx, dy in directions:
@@ -368,35 +402,17 @@ class Board:
 
         return best_step
 
-    def remove_unit(self, unit: 'Unit'):
-        """
-        Удалить юнита с поля (когда он умер).
-        """
-        tile = self.get_tile(unit.x, unit.y)
-        if tile:
-            tile.unit = None
-
-            # Удаляем из списка юнитов
-        if unit in self.units:
-            self.units.remove(unit)
-
-        print(f"🪦 {unit.name} удалён с поля")
-
     # ========== ОТРИСОВКА ==========
 
-    def render(self, surface: pygame.Surface, camera=None):
+    def render(self, surface: pygame.Surface):
         """Отрисовать поле и всех юнитов."""
         for y in range(self.height):
             for x in range(self.width):
                 tile = self.tiles[y][x]
                 pixel_x, pixel_y = self.get_pixel_coords(x, y)
-
-                # ✅ Применяем камеру
-                if camera:
-                    pixel_x, pixel_y = camera.apply(pixel_x, pixel_y)
-
                 rect = pygame.Rect(pixel_x, pixel_y, self.tile_size, self.tile_size)
 
+                # 1. Пытаемся нарисовать спрайт клетки
                 sprite = None
                 if self.sprite_loader:
                     sprite_name = self.TILE_SPRITES.get(tile.tile_type, "")
@@ -405,23 +421,34 @@ class Board:
                 if sprite:
                     surface.blit(sprite, (pixel_x, pixel_y))
                 else:
+                    # Если спрайт не найден — fallback цвет
                     pygame.draw.rect(surface, tile.get_color(), rect)
 
+                # 2. Оверлей для опасных тайлов (лава светится)
                 overlay = tile.get_overlay_color()
                 if overlay:
-                    overlay_surface = pygame.Surface((self.tile_size, self.tile_size), pygame.SRCALPHA)
+                    overlay_surface = pygame.Surface(
+                        (self.tile_size, self.tile_size),
+                        pygame.SRCALPHA
+                    )
                     overlay_surface.fill(overlay)
                     surface.blit(overlay_surface, (pixel_x, pixel_y))
 
+                # 3. Подсветка выделенной клетки
                 if tile == self.selected_tile:
                     pygame.draw.rect(surface, (255, 255, 0), rect, 4)
+                # 4. Подсветка под курсором
                 elif tile == self.hovered_tile:
-                    highlight = pygame.Surface((self.tile_size, self.tile_size), pygame.SRCALPHA)
+                    highlight = pygame.Surface(
+                        (self.tile_size, self.tile_size),
+                        pygame.SRCALPHA
+                    )
                     highlight.fill((255, 255, 255, 80))
                     surface.blit(highlight, (pixel_x, pixel_y))
 
+                # 5. Тонкая сетка
                 pygame.draw.rect(surface, (0, 0, 0), rect, 1)
 
-        # ✅ Юниты тоже рисуем с камерой
+        # 6. Рисуем всех юнитов поверх
         for unit in self.units:
-            unit.render(surface, self.tile_size, camera)
+            unit.render(surface, self.tile_size)

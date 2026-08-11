@@ -66,6 +66,9 @@ class Unit:
         self.sprite = sprite
         # Эффекты
         self.hit_flash_timer = 0  # Таймер мигания при получении урона
+        # Бонусы от предметов (меч даёт +урон)
+        self.attack_bonus = 0
+        self.attack_bonus_turns = 0
 
     def distance_to(self, other: 'Unit') -> int:
         """
@@ -105,6 +108,13 @@ class Unit:
         """Сбросить состояние в начале нового хода."""
         self.has_moved = False
         self.has_attacked = False
+
+        # Уменьшаем длительность бонуса атаки
+        if self.attack_bonus_turns > 0:
+            self.attack_bonus_turns -= 1
+            if self.attack_bonus_turns == 0:
+                print(f" Бонус атаки {self.name} истёк")
+                self.attack_bonus = 0
 
     def render(self, surface: pygame.Surface, tile_size: int, camera=None):
         """Отрисовка юнита."""
