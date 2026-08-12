@@ -1,10 +1,10 @@
-# 🎮 Tactical RPG
+#  Tactical RPG
 
 Пошаговая тактика с подземельем, врагами, лутом и кейсами.
 Пет-проект на Python (pygame-ce): большая карта с камерой, ИИ врагов
 с радиусом агрессии, инвентарь с экипировкой и экономика с монетами.
 
-## 📥 Скачать игру (Windows, без установки Python)
+##  Скачать игру (Windows, без установки Python)
 
 1. Перейди в [Releases](https://github.com/SanMartin1337/TacticalRPGgame/releases)
 2. В разделе **Assets** скачай **TacticalRPG.exe**
@@ -41,9 +41,9 @@
 
 ## Скриншоты
 
-| Главное меню | Бой | Кейсы и лут |
-| --- | --- | --- |
-| ![menu](docs/menu.png) | ![battle](docs/battle.png) | ![loot](docs/loot.png) |
+| Главное меню | Бой | Кейсы и лут             |
+| --- | --- |-------------------------|
+| ![menu](docs/menu.png) | ![battle](docs/battle.png) | ![loot](docs/lotik.png) |
 
 ## Стек технологий
 
