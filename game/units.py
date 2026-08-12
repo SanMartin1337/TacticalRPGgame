@@ -100,7 +100,6 @@ class Unit:
         if self.hp <= 0:
             self.hp = 0
             self.is_alive = False
-            print(f'💀 {self.name} погиб!')
 
     def heal(self, amount: int):
         """Полечить юнита."""
@@ -116,47 +115,41 @@ class Unit:
         if self.attack_bonus_turns > 0:
             self.attack_bonus_turns -= 1
             if self.attack_bonus_turns == 0:
-                print(f" Бонус атаки {self.name} истёк")
                 self.attack_bonus = 0
 
     def render(self, surface: pygame.Surface, tile_size: int, camera=None):
-        """Отрисовка юнита."""
         if not self.is_alive:
             return
 
         pixel_x = self.x * tile_size
         pixel_y = self.y * tile_size
-        # Применяем смещение камеры
+
+        # Камера применяется ОДИН раз в начале
         if camera:
             pixel_x, pixel_y = camera.apply(pixel_x, pixel_y)
 
-        # Если есть спрайт — рисуем его
+        # Спрайт
         if self.sprite is not None:
             img = self.sprite
             if self.team == "enemy":
                 img = pygame.transform.flip(img, True, False)
 
-            # Если мигаем — рисуем красный оверлей
             if self.hit_flash_timer > 0:
-                # Создаём красную полупрозрачную поверхность
                 red_overlay = pygame.Surface((tile_size, tile_size), pygame.SRCALPHA)
-                red_overlay.fill((255, 0, 0, 128))  # Красный, прозрачность 50%
-
-                # Рисуем спрайт
+                red_overlay.fill((255, 0, 0, 128))
                 surface.blit(img, (pixel_x, pixel_y))
-                # Поверх рисуем красный слой
                 surface.blit(red_overlay, (pixel_x, pixel_y))
-
-                self.hit_flash_timer -= 1  # Уменьшаем таймер
+                self.hit_flash_timer -= 1
             else:
                 surface.blit(img, (pixel_x, pixel_y))
         else:
             self._render_programmatic(surface, tile_size)
 
+        # HP-бар и контур - ТЕ ЖЕ координаты, что у спрайта
         self._render_hp_bar(surface, pixel_x, pixel_y, tile_size)
-        self._render_team_outline(surface, tile_size)
+        self._render_team_outline(surface, pixel_x, pixel_y, tile_size)
 
-        # Если враг заагрен — рисуем жёлтый "!" над головой
+        # Метка аггро
         if self.is_aggro and self.team == "enemy":
             font = _get_aggro_font()
             excl = font.render("!", True, (255, 255, 0))
@@ -268,27 +261,18 @@ class Unit:
         pygame.draw.circle(surface, (150, 100, 255), (cx - body_r - 5, cy - 18), 6)
         pygame.draw.circle(surface, (200, 150, 255), (cx - body_r - 7, cy - 20), 2)
 
-    def _render_team_outline(self, surface, tile_size):
-        """
-        Рисует контур вокруг юнита цветом команды.
-        """
-        pixel_x = self.x * tile_size
-        pixel_y = self.y * tile_size
-
+    def _render_team_outline(self, surface, pixel_x, pixel_y, tile_size):
         outline_color = (0, 255, 0) if self.team == "player" else (255, 0, 0)
         rect = pygame.Rect(pixel_x + 2, pixel_y + 2, tile_size - 4, tile_size - 4)
         pygame.draw.rect(surface, outline_color, rect, 2)
 
-    def _render_hp_bar(self, surface: pygame.Surface, pixel_x: int,
-                       pixel_y: int, tile_size: int):
-        """Рисуем полоску HP."""
+    def _render_hp_bar(self, surface, pixel_x, pixel_y, tile_size):
         bar_width = tile_size - 10
         bar_height = 5
         bar_x = pixel_x + 5
         bar_y = pixel_y + 3
 
-        pygame.draw.rect(surface, (50, 50, 50),
-                         (bar_x, bar_y, bar_width, bar_height))
+        pygame.draw.rect(surface, (50, 50, 50), (bar_x, bar_y, bar_width, bar_height))
 
         hp_ratio = self.hp / self.max_hp
         fill_width = int(bar_width * hp_ratio)
@@ -300,5 +284,4 @@ class Unit:
         else:
             hp_color = (255, 0, 0)
 
-        pygame.draw.rect(surface, hp_color,
-                         (bar_x, bar_y, fill_width, bar_height))
+        pygame.draw.rect(surface, hp_color, (bar_x, bar_y, fill_width, bar_height))

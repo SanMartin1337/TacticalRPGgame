@@ -22,7 +22,6 @@ class TurnManager:
         Завершить ход игрока.
         Сбрасывает его состояние и передаёт ход врагам.
         """
-        print(f"\n===== Конец хода игрока (Ход #{self.turn_number}) =====")
         self.player.end_turn()
         self.is_player_turn = False
 
@@ -36,7 +35,6 @@ class TurnManager:
 
         self.is_player_turn = True
         self.turn_number += 1
-        print(f"\n===== Ход игрока #{self.turn_number} =====")
 
     def get_alive_enemies(self) -> List[Unit]:
         """Получить список живых врагов."""

@@ -13,6 +13,7 @@ from game.combat import CombatSystem
 from game.ai import EnemyAI
 from game.turn_manager import TurnManager
 from game.camera import Camera
+from game.cases import roll_loot, CASE_PRICE
 
 # Константы окна
 WINDOW_WIDTH = 1280
@@ -33,9 +34,32 @@ def initialize_game():
     return screen, clock
 
 
+def handle_case(board, player, combat, inventory, tile):
+    """
+    Открытие кейса за монеты.
+    """
+    px = tile.x * board.tile_size
+    py = tile.y * board.tile_size
+
+    # Не хватает монет
+    if player.coins < CASE_PRICE:
+        combat.add_loot_text(px, py, f"Нужно {CASE_PRICE} монет", (200, 200, 200))
+        return
+
+    player.coins -= CASE_PRICE
+    item, color = roll_loot()
+    inventory.add_item(item)
+
+    # Кейс исчезает после открытия
+    tile.tile_type = "floor1"
+    tile.is_walkable = True
+
+    combat.add_loot_text(px, py, item.name, color)
+
+
 def handle_interaction(board, player, combat, inventory=None):
     """
-    Взаимодействие с объектами: сундуки и двери.
+    Взаимодействие с объектами: сундуки, двери, кейсы.
     Проверяет 4 клетки вокруг игрока.
     """
     directions = [(0, -1), (0, 1), (-1, 0), (1, 0)]
@@ -46,32 +70,32 @@ def handle_interaction(board, player, combat, inventory=None):
         if tile is None:
             continue
 
-        # Сундук
-        if tile.tile_type == "chest_closed":
-            print("Вы открыли сундук!")
-            tile.tile_type = "chest_open"
+        px = tile.x * board.tile_size
+        py = tile.y * board.tile_size
 
-            # Кладём лут в инвентарь
+        # Сундук: даёт монеты и зелье
+        if tile.tile_type == "chest_closed":
+            tile.tile_type = "chest_open"
+            player.coins += 50
+            combat.add_loot_text(px, py, "+50 монет", (255, 215, 0))
+
             if inventory is not None:
                 loot = Item("Зелье лечения", "potion", "+30 HP", heal_amount=30)
                 inventory.add_item(loot)
-                print("Лут: зелье лечения")
+            return
 
-            combat.add_heal_text(
-                tile.x * board.tile_size,
-                tile.y * board.tile_size,
-                50
-            )
+        # Кейс: открывается за монеты
+        if tile.tile_type == "case":
+            handle_case(board, player, combat, inventory, tile)
             return
 
         # Дверь
         if tile.tile_type == "door_closed":
-            print("Вы открыли дверь!")
             tile.tile_type = "door_open"
             tile.is_walkable = True
             return
 
-    print("Рядом нет объектов для взаимодействия")
+    return
 
 
 def handle_attack(board, player, combat, target=None):
@@ -79,30 +103,19 @@ def handle_attack(board, player, combat, target=None):
     Атака игроком. Если target не указана - берётся ближайший враг.
     """
     if player.has_attacked:
-        print("Вы уже атаковали в этот ход!")
         return
 
     if target is None:
         targets = board.get_attack_targets(player)
         if not targets:
-            print("Нет врагов в радиусе атаки!")
             return
         target = targets[0]
 
     if not player.can_attack(target):
-        print(f"{target.name} слишком далеко "
-              f"(дистанция {player.distance_to(target)}, радиус {player.attack_range})")
         return
 
     # Общий урон: базовый + бонус от меча
     total_damage = player.attack + player.attack_bonus
-
-    if player.attack_bonus > 0:
-        print(f"{player.name} атакует {target.name} "
-              f"(базовый {player.attack} + меч +{player.attack_bonus})!")
-    else:
-        print(f"{player.name} атакует {target.name}!")
-    print(f"   Урон: {total_damage}")
 
     # Анимация урона
     combat.add_damage_text(
@@ -115,10 +128,7 @@ def handle_attack(board, player, combat, target=None):
     player.has_attacked = True
 
     if not target.is_alive:
-        print(f"{target.name} повержен!")
         board.remove_unit(target)
-    else:
-        print(f"   У {target.name} осталось HP: {target.hp}/{target.max_hp}")
 
 
 def process_enemy_turns(board, player, turn_manager, combat):
@@ -129,7 +139,6 @@ def process_enemy_turns(board, player, turn_manager, combat):
     alive_enemies = turn_manager.get_alive_enemies()
 
     if not alive_enemies:
-        print("ПОБЕДА! Все враги повержены!")
         return False
 
     for enemy in alive_enemies:
@@ -137,7 +146,6 @@ def process_enemy_turns(board, player, turn_manager, combat):
 
         for event in events:
             if event["type"] == "attack":
-                print(f"{event['attacker'].name} атакует {event['target'].name}!")
                 combat.add_damage_text(
                     player.x * board.tile_size,
                     player.y * board.tile_size,
@@ -151,7 +159,6 @@ def process_enemy_turns(board, player, turn_manager, combat):
                 )
 
         if not player.is_alive:
-            print("ВЫ ПОГИБЛИ! Game Over!")
             return False
 
     turn_manager.end_enemy_turns()
@@ -194,18 +201,11 @@ def handle_events(board, player, combat, turn_manager, inventory, camera):
                 return False
 
             if not turn_manager.is_player_turn:
-                if event.key != pygame.K_ESCAPE:
-                    print("Сейчас ход врагов...")
                 continue
 
             # Выбор слота инвентаря (1-9)
             if pygame.K_1 <= event.key <= pygame.K_9:
                 inventory.selected_slot = event.key - pygame.K_1
-                item = inventory.slots[inventory.selected_slot]
-                if item:
-                    print(f"Выбран слот {inventory.selected_slot + 1}: {item.name}")
-                else:
-                    print(f"Выбран пустой слот {inventory.selected_slot + 1}")
 
             # Использовать предмет (F)
             elif event.key == pygame.K_f:
@@ -245,7 +245,6 @@ def handle_events(board, player, combat, turn_manager, inventory, camera):
                         # Урон от лавы
                         current_tile = board.get_tile(player.x, player.y)
                         if current_tile and current_tile.damage_on_step > 0:
-                            print("Вы наступили на лаву!")
                             player.take_damage(current_tile.damage_on_step)
                             combat.add_damage_text(
                                 player.x * board.tile_size,
@@ -253,27 +252,17 @@ def handle_events(board, player, combat, turn_manager, inventory, camera):
                                 current_tile.damage_on_step
                             )
                             if not player.is_alive:
-                                print("ВЫ СГОРЕЛИ! Game Over!")
                                 return False
 
                         # Автоатака если враг в радиусе
                         if not player.has_attacked:
                             targets = board.get_attack_targets(player)
                             if targets:
-                                print("Автоатака!")
                                 handle_attack(board, player, combat, targets[0])
 
                         # Автозавершение хода
                         if not check_auto_end_turn(board, player, turn_manager, combat):
                             return False
-                    else:
-                        print(f"Нельзя пойти на ({new_x}, {new_y})")
-
-            # Очки движения закончились
-            else:
-                if event.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
-                                 pygame.K_w, pygame.K_a, pygame.K_s, pygame.K_d):
-                    print("Очки движения закончились")
 
         elif event.type == pygame.MOUSEMOTION:
             # Учитываем камеру при наведении
@@ -295,7 +284,7 @@ def handle_events(board, player, combat, turn_manager, inventory, camera):
     return True
 
 
-def render(screen, board, combat, turn_manager, inventory, camera):
+def render(screen, board, combat, turn_manager, inventory, camera, player):
     """
     Отрисовка кадра.
     """
@@ -303,7 +292,7 @@ def render(screen, board, combat, turn_manager, inventory, camera):
 
     board.render(screen, camera)
     combat.render(screen, camera)
-    render_ui(screen, turn_manager)
+    render_ui(screen, turn_manager, player)
 
     # Инвентарь поверх всего, без камеры
     inventory.render(screen, WINDOW_WIDTH, WINDOW_HEIGHT)
@@ -311,9 +300,9 @@ def render(screen, board, combat, turn_manager, inventory, camera):
     pygame.display.flip()
 
 
-def render_ui(screen, turn_manager):
+def render_ui(screen, turn_manager, player):
     """
-    Верхняя панель с информацией о ходе.
+    Верхняя панель: номер хода, монеты, подсказки.
     """
     font = pygame.font.SysFont("arial", 20)
 
@@ -332,6 +321,10 @@ def render_ui(screen, turn_manager):
 
     turn_surface = font.render(turn_text, True, color)
     screen.blit(turn_surface, (20, 15))
+
+    # Монеты по центру панели
+    coins_surface = font.render(f"Монеты: {player.coins}", True, (255, 215, 0))
+    screen.blit(coins_surface, (WINDOW_WIDTH // 2 - coins_surface.get_width() // 2, 15))
 
     hint_surface = font.render(hint, True, (200, 200, 200))
     screen.blit(hint_surface, (WINDOW_WIDTH - hint_surface.get_width() - 20, 15))
@@ -364,9 +357,9 @@ def main():
         team="player", unit_type="warrior",
         sprite=loader.get("tile_0085.png")
     )
-    # Бонус от оружия, если инвентарь его не выставил сам
     if not hasattr(player, "attack_bonus"):
         player.attack_bonus = 0
+    player.coins = 0
     board.add_unit(player)
 
     # Враги
@@ -391,7 +384,7 @@ def main():
         camera.update(player, WINDOW_WIDTH, WINDOW_HEIGHT)
 
         combat.update()
-        render(screen, board, combat, turn_manager, inventory, camera)
+        render(screen, board, combat, turn_manager, inventory, camera, player)
         clock.tick(FPS)
 
     pygame.quit()

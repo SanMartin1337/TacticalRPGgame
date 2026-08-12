@@ -94,6 +94,12 @@ class CombatSystem:
         )
         self.floating_texts.append(text)
 
+    def add_loot_text(self, x: int, y: int, text: str, color: tuple):
+        """Всплывающий текст с названием лута."""
+        self.floating_texts.append(
+            FloatingText(x + 8, y - 5, text, color, duration=90)
+        )
+
     def add_heal_text(self, x: int, y: int, amount: int):
         """Добавить текст лечения."""
         text = FloatingText(

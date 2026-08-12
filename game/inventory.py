@@ -48,23 +48,19 @@ class Inventory:
         for slot_item in self.slots:
             if slot_item and slot_item.name == item.name:
                 slot_item.count += item.count
-                print(f" {item.name} добавлен (всего: {slot_item.count})")
                 return True
 
         # Свободный слот
         for i, slot_item in enumerate(self.slots):
             if slot_item is None:
                 self.slots[i] = item
-                print(f" {item.name} добавлен в слот {i + 1}")
                 return True
 
-        print(" Инвентарь полон!")
         return False
 
     def add_coins(self, amount: int):
         """Добавить монеты."""
         self.coins += amount
-        print(f" Получено {amount} монет (всего: {self.coins})")
 
     def use_selected(self, player, combat, board):
         """
@@ -72,12 +68,10 @@ class Inventory:
         """
         item = self.slots[self.selected_slot]
         if item is None:
-            print("❌ Слот пуст!")
             return
 
         if item.item_type == "potion":
             player.heal(item.heal_amount)
-            print(f"💊 Использовано {item.name}: +{item.heal_amount} HP")
             combat.add_heal_text(
                 player.x * board.tile_size,
                 player.y * board.tile_size,
@@ -91,7 +85,6 @@ class Inventory:
             # Бонус к атаке на 3 хода
             player.attack_bonus = item.damage_bonus
             player.attack_bonus_turns = 3
-            print(f"⚔️ Экипирован {item.name}: +{item.damage_bonus} урона на 3 хода")
 
     def render(self, surface: pygame.Surface, screen_width: int, screen_height: int):
         """

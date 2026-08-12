@@ -34,7 +34,6 @@ class EnemyAI:
         if enemy.is_aggro:
             if enemy.distance_to(player) > enemy.aggro_range + 3:
                 enemy.is_aggro = False
-                print(f"😌 {enemy.name} успокоился и потерял вас из виду")
                 enemy.end_turn()
                 return events
 
@@ -43,7 +42,6 @@ class EnemyAI:
             if enemy.distance_to(player) <= enemy.aggro_range:
                 # Игрок подошёл близко — враг замечает его!
                 enemy.is_aggro = True
-                print(f"⚠️ {enemy.name} заметил вас!")
                 events.append({"type": "aggro", "unit": enemy})
             else:
                 # Игрок далеко — враг просто стоит и ничего не делает

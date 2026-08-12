@@ -67,6 +67,7 @@ class Tile:
             "chest_open": (180, 100, 50),
             "door_closed": (101, 67, 33),
             "door_open": (120, 80, 40),
+            "case": (255, 215, 0),
         }
         return colors.get(self.tile_type, (124, 204, 25))
 
@@ -105,6 +106,7 @@ class Board:
         "chest_open": "tile_0081.png",
         "door_closed": "tile_0082.png",
         "door_open": "tile_0083.png",
+        "case": "tile_0100.png",
     }
 
     def __init__(self, width: int = 32, height: int = 24, tile_size: int = 64,
@@ -214,6 +216,12 @@ class Board:
         self.tiles[5][26].is_walkable = False
         self.tiles[5][26].is_interactive = True
 
+        case_positions = [(5, 8), (20, 4), (27, 18), (10, 16)]
+        for cx, cy in case_positions:
+            if 0 <= cx < self.width and 0 <= cy < self.height:
+                self.tiles[cy][cx].tile_type = "case"
+                self.tiles[cy][cx].is_walkable = False
+
         # Сундуки с сокровищами
         chest_positions = [(27, 3), (29, 3), (28, 6), (30, 6)]
         for cx, cy in chest_positions:
@@ -313,7 +321,6 @@ class Board:
         if unit in self.units:
             self.units.remove(unit)
 
-        print(f"🪦 {unit.name} удалён с поля")
 
     def get_unit_at(self, x: int, y: int) -> Optional['Unit']:
         """Получить юнита на указанной клетке."""
@@ -344,7 +351,6 @@ class Board:
         if new_tile:
             new_tile.unit = unit
 
-        print(f"🚶 {unit.name} переместился на ({new_x}, {new_y})")
 
     def get_attack_targets(self, unit: 'Unit') -> List['Unit']:
         """Найти всех врагов в радиусе атаки юнита."""

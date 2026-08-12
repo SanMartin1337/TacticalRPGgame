@@ -20,13 +20,10 @@ def main():
     pygame.init()
 
     if not os.path.exists(TILES_DIR):
-        print(f" Папка не найдена: {TILES_DIR}")
-        print("Распакуй пак в assets/tiny-dungeon/")
         sys.exit(1)
 
     # Собираем все png файлы по порядку
     files = sorted(f for f in os.listdir(TILES_DIR) if f.endswith(".png"))
-    print(f"Найдено спрайтов: {len(files)}")
 
     rows = (len(files) + COLS - 1) // COLS
     screen = pygame.display.set_mode((COLS * CELL, rows * CELL))
@@ -52,8 +49,6 @@ def main():
                 col = event.pos[0] // CELL
                 row = event.pos[1] // CELL
                 idx = row * COLS + col
-                if idx < len(sprites):
-                    print(f" Выбран: {sprites[idx][0]}")
 
         screen.fill((40, 40, 40))
         for i, (fname, img) in enumerate(sprites):

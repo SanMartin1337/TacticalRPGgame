@@ -28,7 +28,6 @@ class SpriteLoader:
 
         path = os.path.join(self.tiles_dir, filename)
         if not os.path.exists(path):
-            print(f"⚠️ Спрайт не найден: {filename}")
             self.cache[filename] = None
             return None
 
