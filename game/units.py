@@ -126,8 +126,7 @@ class Unit:
 
         pixel_x = self.x * tile_size
         pixel_y = self.y * tile_size
-
-        # Применяем камеру
+        # Применяем смещение камеры
         if camera:
             pixel_x, pixel_y = camera.apply(pixel_x, pixel_y)
 

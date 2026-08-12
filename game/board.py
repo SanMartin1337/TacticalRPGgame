@@ -406,12 +406,15 @@ class Board:
 
     # ========== ОТРИСОВКА ==========
 
-    def render(self, surface: pygame.Surface):
+    def render(self, surface: pygame.Surface, camera=None):
         """Отрисовать поле и всех юнитов."""
         for y in range(self.height):
             for x in range(self.width):
                 tile = self.tiles[y][x]
                 pixel_x, pixel_y = self.get_pixel_coords(x, y)
+                # Применяем смещение камеры если она передана
+                if camera:
+                    pixel_x, pixel_y = camera.apply(pixel_x, pixel_y)
                 rect = pygame.Rect(pixel_x, pixel_y, self.tile_size, self.tile_size)
 
                 # 1. Пытаемся нарисовать спрайт клетки
@@ -453,4 +456,4 @@ class Board:
 
         # 6. Рисуем всех юнитов поверх
         for unit in self.units:
-            unit.render(surface, self.tile_size)
+            unit.render(surface, self.tile_size, camera)

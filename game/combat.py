@@ -56,24 +56,27 @@ class FloatingText:
         surface.blit(shadow_copy, (x + 2, y + 2))
         surface.blit(text_copy, (x, y))
 
-    def render(self, surface: pygame.Surface):
+    def render(self, surface: pygame.Surface, camera=None):
         """
         Нарисовать текст с тенью.
         """
-        # Прозрачность уменьшается со временем
         alpha = max(0, 255 - int(self.age * (255 / self.duration)))
 
-        # Создаём копии поверхностей с альфа-каналом
         shadow_copy = self.shadow_surface.copy()
         shadow_copy.set_alpha(alpha)
 
         text_copy = self.surface.copy()
         text_copy.set_alpha(alpha)
 
-        # Рисуем тень (смещение)
-        surface.blit(shadow_copy, (int(self.x) + 2, int(self.y) + 2))
+        # Применяем смещение камеры
+        x, y = int(self.x), int(self.y)
+        if camera:
+            x, y = camera.apply(x, y)
+
+        # Рисуем тень
+        surface.blit(shadow_copy, (x + 2, y + 2))
         # Рисуем текст
-        surface.blit(text_copy, (int(self.x), int(self.y)))
+        surface.blit(text_copy, (x, y))
 
 
 class CombatSystem:

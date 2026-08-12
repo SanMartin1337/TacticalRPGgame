@@ -1,41 +1,57 @@
 """
-Камера — следует за игроком и скроллит большую карту.
+Камера игры. Следует за игроком и применяет смещение при отрисовке.
 """
-import pygame
 
 
 class Camera:
-    def __init__(self, screen_width: int, screen_height: int,
-                 map_pixel_width: int, map_pixel_height: int):
+    """
+    Камера следует за целевым юнитом (обычно игроком).
+    Применяет смещение (offset) ко всем координатам при отрисовке.
+    """
+    def __init__(self, width: int, height: int):
         """
         Args:
-            screen_width/height: размер окна
-            map_pixel_width/height: размер карты в пикселях (32*64, 24*64)
+            width: Ширина карты в пикселях
+            height: Высота карты в пикселях
         """
+        self.width = width
+        self.height = height
         self.offset_x = 0
         self.offset_y = 0
-        self.screen_width = screen_width
-        self.screen_height = screen_height
-        self.map_width = map_pixel_width
-        self.map_height = map_pixel_height
 
-    def update(self, target_x: int, target_y: int):
+    def update(self, target, screen_width: int, screen_height: int):
         """
-        Центрирует камеру на цели (игроке).
-        target_x/y — пиксельные координаты цели в мире.
+        Обновляет позицию камеры, чтобы target был в центре экрана.
+
+        Args:
+            target: Объект с атрибутами x, y (в клетках)
+            screen_width: Ширина экрана в пикселях
+            screen_height: Высота экрана в пикселях
         """
-        # Хотим, чтобы цель была в центре экрана
-        self.offset_x = target_x - self.screen_width // 2
-        self.offset_y = target_y - self.screen_height // 2
+        tile_size = 64  # Размер клетки
 
-        # Не даём камере выйти за границы карты
-        self.offset_x = max(0, min(self.offset_x, self.map_width - self.screen_width))
-        self.offset_y = max(0, min(self.offset_y, self.map_height - self.screen_height))
+        # Целевая позиция - центр target на экране
+        target_x = target.x * tile_size + tile_size // 2
+        target_y = target.y * tile_size + tile_size // 2
 
-    def apply(self, x: int, y: int):
-        """Мировые координаты -> экранные."""
-        return (x - self.offset_x, y - self.offset_y)
+        # Смещение чтобы target был в центре
+        self.offset_x = screen_width // 2 - target_x
+        self.offset_y = screen_height // 2 - target_y
 
-    def screen_to_world(self, x: int, y: int):
-        """Экранные координаты -> мировые (для кликов мыши)."""
-        return (x + self.offset_x, y + self.offset_y)
+        # Ограничиваем камеру границами карты
+        self.offset_x = min(0, self.offset_x)  # Не показываем пустоту слева
+        self.offset_y = min(0, self.offset_y)  # Не показываем пустоту сверху
+        self.offset_x = max(-(self.width - screen_width), self.offset_x)  # Не показываем пустоту справа
+        self.offset_y = max(-(self.height - screen_height), self.offset_y)  # Не показываем пустоту снизу
+
+    def apply(self, x: int, y: int) -> tuple:
+        """
+        Применяет смещение камеры к координатам.
+
+        Args:
+            x, y: Исходные координаты
+
+        Returns:
+            (x + offset_x, y + offset_y) - координаты с учётом камеры
+        """
+        return x + self.offset_x, y + self.offset_y
