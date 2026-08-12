@@ -34,6 +34,8 @@ class Unit:
         self.team = team
         self.unit_type = unit_type
         self.color = color
+        self.move_range = move_range
+        self.moves_left = move_range
         # Запоминаем "дом" врага — его начальную позицию
         self.home_x = x
         self.home_y = y
@@ -108,6 +110,7 @@ class Unit:
         """Сбросить состояние в начале нового хода."""
         self.has_moved = False
         self.has_attacked = False
+        self.moves_left = self.move_range
 
         # Уменьшаем длительность бонуса атаки
         if self.attack_bonus_turns > 0:

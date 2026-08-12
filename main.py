@@ -27,52 +27,47 @@ def initialize_game():
     return screen, clock, FPS
 
 
-def handle_interaction(board, player, combat, inventory):
+def handle_interaction(board, player, combat, inventory=None):
+    """
+    Взаимодействие с объектами: сундуки и двери.
+    Проверяет 4 клетки вокруг игрока.
+    Безопасная версия: не падает даже если у тайла нет спец-атрибутов.
+    """
     directions = [(0, -1), (0, 1), (-1, 0), (1, 0)]
 
     for dx, dy in directions:
-        check_x = player.x + dx
-        check_y = player.y + dy
-        tile = board.get_tile(check_x, check_y)
+        tile = board.get_tile(player.x + dx, player.y + dy)
 
-        if tile and tile.is_interactive:
-            if tile.tile_type == "chest_closed":
-                print(f"📦 Вы открыли сундук!")
-                tile.tile_type = "chest_open"
-                tile.is_opened = True
+        if tile is None:
+            continue
 
-                # ✅ Добавляем лут в инвентарь
-                if tile.loot:
-                    coins = tile.loot.get("coins", 0)
-                    if coins > 0:
-                        inventory.add_coins(coins)
+        # Сундук
+        if tile.tile_type == "chest_closed":
+            print("Вы открыли сундук!")
+            tile.tile_type = "chest_open"
 
-                    # Случайный предмет
-                    import random
-                    loot_table = [
-                        Item("Малое зелье", "potion", "Лечит 30 HP", heal_amount=30),
-                        Item("Большое зелье", "potion", "Лечит 60 HP", heal_amount=60),
-                        Item("Железный меч", "weapon", "+5 урона на 3 хода", damage_bonus=5),
-                        Item("Стальной меч", "weapon", "+10 урона на 3 хода", damage_bonus=10),
-                        Item("Огненный меч", "weapon", "+15 урона на 3 хода", damage_bonus=15),
-                    ]
-                    random_item = random.choice(loot_table)
-                    inventory.add_item(random_item)
-                    combat.add_heal_text(
-                        tile.x * board.tile_size,
-                        tile.y * board.tile_size,
-                        coins
-                    )
-                return
+            # Кладём лут в инвентарь, если инвентарь передан и метод существует
+            if inventory is not None and hasattr(inventory, "add_item"):
+                inventory.add_item("Зелье лечения")
+                print("Лут: зелье лечения")
 
-            elif tile.tile_type == "door_closed":
-                print(f"🚪 Вы открыли дверь!")
-                tile.tile_type = "door_open"
-                tile.is_walkable = True
-                tile.is_opened = True
-                return
+            # Всплывающий текст с монетами над сундуком
+            combat.add_heal_text(
+                tile.x * board.tile_size,
+                tile.y * board.tile_size,
+                50
+            )
+            return
 
-    print("❌ Рядом нет объектов")
+        # Дверь
+        if tile.tile_type == "door_closed":
+            print("Вы открыли дверь!")
+            tile.tile_type = "door_open"
+            tile.is_walkable = True
+            return
+
+    print("Рядом нет объектов для взаимодействия")
+
 
 def handle_attack(board: Board, player: Unit, combat: CombatSystem, target: Unit = None):
     """
@@ -163,6 +158,29 @@ def process_enemy_turns(board, player, turn_manager, combat):
     turn_manager.end_enemy_turns()
     return True
 
+def check_auto_end_turn(board, player, turn_manager, combat):
+    """
+    Автоматически завершает ход игрока, когда у него не осталось действий.
+    Возвращает False, если игра окончена.
+    """
+    if not turn_manager.is_player_turn:
+        return True
+
+    # Игрок атаковал - ход заканчивается сразу после атаки
+    if player.has_attacked:
+        turn_manager.end_player_turn()
+        return process_enemy_turns(board, player, turn_manager, combat)
+
+    # Игрок потратил все очки движения и рядом нет целей - ход заканчивается
+    if player.moves_left <= 0:
+        targets = board.get_attack_targets(player)
+        if not targets:
+            turn_manager.end_player_turn()
+            return process_enemy_turns(board, player, turn_manager, combat)
+
+    return True
+
+
 
 def handle_events(board, player, combat, turn_manager, inventory):
     for event in pygame.event.get():
@@ -175,38 +193,34 @@ def handle_events(board, player, combat, turn_manager, inventory):
 
             if not turn_manager.is_player_turn:
                 if event.key != pygame.K_ESCAPE:
-                    print("⏳ Сейчас ход врагов...")
+                    print("Сейчас ход врагов...")
                 continue
 
-            # ✅ Выбор слота инвентаря (1-9)
+            # --- Выбор слота инвентаря (1-9) ---
             if pygame.K_1 <= event.key <= pygame.K_9:
                 inventory.selected_slot = event.key - pygame.K_1
                 item = inventory.slots[inventory.selected_slot]
                 if item:
-                    print(f"🎒 Выбран слот {inventory.selected_slot + 1}: {item.name}")
+                    print(f"Выбран слот {inventory.selected_slot + 1}: {item.name}")
                 else:
-                    print(f"🎒 Выбран пустой слот {inventory.selected_slot + 1}")
+                    print(f"Выбран пустой слот {inventory.selected_slot + 1}")
 
-            # ✅ Использовать предмет (F)
+            # --- Использовать предмет (F) ---
             elif event.key == pygame.K_f:
                 inventory.use_selected(player, combat, board)
 
-            # Атака пробелом (можно оставить на всякий случай)
+            # --- Атака пробелом ---
             elif event.key == pygame.K_SPACE:
                 handle_attack(board, player, combat)
-
-            # Завершить ход
-            elif event.key == pygame.K_RETURN:
-                turn_manager.end_player_turn()
-                if not process_enemy_turns(board, player, turn_manager, combat):
+                if not check_auto_end_turn(board, player, turn_manager, combat):
                     return False
 
-            # Взаимодействие (E)
+            # --- Взаимодействие (E) - ОДИН вызов с inventory ---
             elif event.key == pygame.K_e:
                 handle_interaction(board, player, combat, inventory)
 
-            # Движение
-            elif not player.has_moved:
+            # --- Движение (стрелки или WASD) ---
+            elif player.moves_left > 0:
                 dx, dy = 0, 0
 
                 if event.key in (pygame.K_UP, pygame.K_w):
@@ -224,12 +238,12 @@ def handle_events(board, player, combat, turn_manager, inventory):
 
                     if board.can_move_to(new_x, new_y, player):
                         board.move_unit(player, new_x, new_y)
-                        player.has_moved = True
+                        player.moves_left -= 1  # тратим одно очко движения
 
                         # Урон от лавы
                         current_tile = board.get_tile(player.x, player.y)
                         if current_tile and current_tile.damage_on_step > 0:
-                            print(f"🔥 Вы наступили на лаву!")
+                            print("Вы наступили на лаву!")
                             player.take_damage(current_tile.damage_on_step)
                             combat.add_damage_text(
                                 player.x * board.tile_size,
@@ -237,21 +251,27 @@ def handle_events(board, player, combat, turn_manager, inventory):
                                 current_tile.damage_on_step
                             )
                             if not player.is_alive:
-                                print("\n💀 ВЫ СГОРЕЛИ! Game Over!")
+                                print("ВЫ СГОРЕЛИ! Game Over!")
                                 return False
 
-                        # ✅ АВТОАТАКА: если после движения есть враг в радиусе — бьём
+                        # Автоатака: если после движения есть враг в радиусе - бьём
                         if not player.has_attacked:
                             targets = board.get_attack_targets(player)
                             if targets:
-                                print("\n⚡ Автоатака!")
+                                print("Автоатака!")
                                 handle_attack(board, player, combat, targets[0])
+
+                        # Проверяем, нужно ли автоматически завершить ход
+                        if not check_auto_end_turn(board, player, turn_manager, combat):
+                            return False
                     else:
-                        print(f"❌ Нельзя пойти на ({new_x}, {new_y})")
+                        print(f"Нельзя пойти на ({new_x}, {new_y})")
+
+            # --- Очки движения закончились ---
             else:
                 if event.key in (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
                                  pygame.K_w, pygame.K_a, pygame.K_s, pygame.K_d):
-                    print("⚠️ Вы уже двигались! Нажмите Enter для конца хода.")
+                    print("Очки движения закончились")
 
         elif event.type == pygame.MOUSEMOTION:
             mouse_x, mouse_y = event.pos
@@ -354,3 +374,6 @@ def main():
 
     pygame.quit()
     sys.exit()
+
+if __name__ == "__main__":
+    main()
